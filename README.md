@@ -71,6 +71,20 @@ Provider references:
 - [GitHub Projects provider design](https://github.com/Nanielito/workforge/blob/main/docs/github-provider-design.md)
 - [Jira Cloud provider design](https://github.com/Nanielito/workforge/blob/main/docs/jira-provider-design.md)
 
+## TLS certificates
+
+WorkForge uses HTTPX with `certifi>=2026.10.19` by default. This minimum
+includes the fix for the [October 2026 emSign incident](https://github.com/advisories/GHSA-6q48-6c7w-9gw2).
+The async TLS backend also requires `anyio>=4.14.2` for the
+[hostname verification fix](https://github.com/advisories/GHSA-82r6-8w77-94w6).
+For an existing pip installation, run
+`python -m pip install --upgrade "certifi>=2026.10.19" "anyio>=4.14.2"` in the same environment.
+For an existing uv tool installation, run
+`uv tool install --reinstall --with "certifi>=2026.10.19" --with "anyio>=4.14.2" workforge`.
+For on-demand runs, use `uvx --with "certifi>=2026.10.19" --with "anyio>=4.14.2" workforge`.
+When using `SSL_CERT_FILE` or `SSL_CERT_DIR`, keep that CA store up to date
+because HTTPX uses it in place of the bundled roots.
+
 ## Quick Start
 
 `uvx` is included with `uv`. If it is not available yet, install `uv` using the
