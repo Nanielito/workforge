@@ -295,7 +295,7 @@ async def _status(input_file: Path, workspace: Path, provider_name: str | None, 
 async def _agent_context(input_file: Path, workspace: Path, provider_name: str | None, save: bool) -> None:
     runtime = load_workspace(workspace)
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
-    output = _build_agent_context(statuses)
+    output = _build_agent_context(statuses, _load_technical_references(runtime, input_file, provider_name))
     typer.echo(output)
     if save:
         _save_text_output(runtime.path, input_file, "agent-context.md", output)
@@ -311,7 +311,8 @@ async def _item_context(
     runtime = load_workspace(workspace)
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
     status = _find_item_status(statuses, item_ref)
-    output = _build_item_context(status)
+    references = _load_technical_references(runtime, input_file, provider_name)
+    output = _build_item_context(status, references.get(status.id, []))
     typer.echo(output)
     if save:
         output_path = _item_context_path(runtime.path, input_file, status)
@@ -337,10 +338,7 @@ async def _complete_task(
     _echo_json(updated_status.model_dump())
 
     if save:
-        statuses = await _load_item_statuses(runtime, input_file, provider_name)
-        status_output = [status.model_dump() for status in statuses]
-        _save_output(runtime.path, input_file, "status.json", status_output)
-        _save_text_output(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses))
+        await _refresh_saved_context(runtime, input_file, provider_name)
 
 
 async def _comment_item(
@@ -415,7 +413,8 @@ async def _refresh_saved_context(
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
     status_output = [status.model_dump() for status in statuses]
     _save_output(runtime.path, input_file, "status.json", status_output)
-    _save_text_output(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses))
+    references = _load_technical_references(runtime, input_file, provider_name)
+    _save_text_output(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses, references))
 
 
 async def _load_item_statuses(
@@ -502,7 +501,35 @@ def _find_item_status(statuses: list[ItemStatus], item_ref: str) -> ItemStatus:
     raise ValueError(f"Item not found: {item_ref}")
 
 
-def _build_agent_context(statuses: list[ItemStatus]) -> str:
+def _load_technical_references(
+    runtime: WorkspaceRuntime, input_file: Path, provider_name: str | None
+) -> dict[str, list[str]]:
+    if not input_file.is_file():
+        return {}
+    requirements = parse_markdown_requirements(input_file.read_text(), runtime.config)
+    if not any(requirement.technical_references for requirement in requirements):
+        return {}
+    items = _load_created_items(runtime.path, input_file, provider_name or runtime.config.default_provider)
+    by_title: dict[str, list[Requirement]] = {}
+    for requirement in requirements:
+        by_title.setdefault(requirement.title.casefold(), []).append(requirement)
+    references = {}
+    for item in items:
+        matches = by_title.get(item.title.casefold(), [])
+        if len(matches) == 1 and sum(other.title.casefold() == item.title.casefold() for other in items) == 1:
+            references[item.id] = matches[0].technical_references
+    return references
+
+
+def _reference_lines(heading: str, references: list[str]) -> list[str]:
+    if not references:
+        return []
+    return [heading, "", *(f"- {reference}" for reference in references), ""]
+
+
+def _build_agent_context(
+    statuses: list[ItemStatus], references: dict[str, list[str]] | None = None
+) -> str:
     lines = ["# WorkForge Agent Context", ""]
 
     for status in statuses:
@@ -519,6 +546,7 @@ def _build_agent_context(statuses: list[ItemStatus]) -> str:
                 f"Item closed: {status.closed}",
                 f"Progress: {len(completed_tasks)}/{total_tasks} tasks complete",
                 "",
+                *_reference_lines("### Technical References", (references or {}).get(status.id, [])),
                 "### Pending Tasks",
                 "",
             ]
@@ -539,7 +567,7 @@ def _build_agent_context(statuses: list[ItemStatus]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _build_item_context(status: ItemStatus) -> str:
+def _build_item_context(status: ItemStatus, references: list[str] | None = None) -> str:
     total_tasks = len(status.tasks)
     pending_tasks = [task for task in status.tasks if not task.done]
     completed_tasks = [task for task in status.tasks if task.done]
@@ -552,6 +580,7 @@ def _build_item_context(status: ItemStatus) -> str:
         f"Item closed: {status.closed}",
         f"Progress: {len(completed_tasks)}/{total_tasks} tasks complete",
         "",
+        *_reference_lines("## Technical References", references or []),
         "## Implementation Focus",
         "",
         "Work only on this item unless the implementation requires a small supporting change.",

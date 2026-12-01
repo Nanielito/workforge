@@ -177,6 +177,13 @@ workforge status workspaces/trello-example/inbox/sample-requirements.md --worksp
 
 Generate implementation context for an agent:
 
+Add one `Technical reference: <path-or-URL>` line per reference in a requirement.
+Both context commands display these locators as written when the requirement
+title uniquely matches an item in the saved `items.json`. WorkForge does not
+open the documents. Give the agent a path relative to its project root or a
+URL it can access. Items discovered without a source requirement have no
+technical references in their generated context.
+
 ```bash
 workforge agent-context workspaces/trello-example/inbox/sample-requirements.md --workspace workspaces/trello-example --save
 ```
