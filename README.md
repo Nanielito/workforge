@@ -179,10 +179,10 @@ Generate implementation context for an agent:
 
 Add one `Technical reference: <path-or-URL>` line per reference in a requirement.
 Both context commands display these locators as written when the requirement
-title uniquely matches an item in the saved `items.json`. WorkForge does not
-open the documents. Give the agent a path relative to its project root or a
-URL it can access. Items discovered without a source requirement have no
-technical references in their generated context.
+and the saved item have a unique title match, ignoring case. Use paths relative
+to the repository the agent will work in, or URLs the agent can access. The
+agent resolves the locators. WorkForge does not resolve paths against the
+workspace or input file, check that documents exist, or fetch URLs.
 
 ```bash
 workforge agent-context workspaces/trello-example/inbox/sample-requirements.md --workspace workspaces/trello-example --save
@@ -205,10 +205,21 @@ workforge record-documentation-impact requirements.md --workspace .workforge \
   --provenance "implementation review" --evidence src/models.py
 ```
 
-`--evidence` is optional. Generate agent or item context again to see the
-suggestion. WorkForge stores each distinct suggestion as a JSON file under
-`output/<input-name>/documentation-impacts/`. Keep that directory if you
-need to retain the suggestions when cleaning generated output.
+`--evidence` is optional. Generate agent or item context again with the same
+workspace, input name, and provider to see the suggestion. WorkForge stores
+each distinct suggestion as a JSON file under
+`output/<input-name>/documentation-impacts/`, keyed to the provider and item
+ID. These files are local to the workspace. Back up that directory before
+cleaning `output/` if you need to keep the suggestions. To display restored
+suggestions, put them back under the same input name and keep or rebuild the
+corresponding `items.json`.
+
+For items discovered with `workforge discover --workspace .workforge --save`,
+use `discovered` in place of `requirements.md` in both the recording and
+context commands. If you used `--output-name`, use that name instead. Select
+the same provider you used for discovery. Without a matching source
+requirement, generated context can show the recorded suggestions, while the
+**Technical References** section is absent.
 
 Mark a provider checklist task as complete:
 
