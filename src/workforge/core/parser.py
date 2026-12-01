@@ -10,6 +10,7 @@ META_PREFIXES = {
     "labels": "labels",
     "namespace": "namespace",
     "milestone": "milestone",
+    "technical reference": "technical_reference",
 }
 
 
@@ -42,6 +43,7 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
     metadata: dict[str, str] = {}
     description_lines: list[str] = []
     tasks: list[WorkTask] = []
+    references: list[str] = []
 
     for line in lines:
         stripped = line.strip()
@@ -49,6 +51,12 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
             continue
 
         key, value = _parse_metadata_line(stripped)
+        if key == "technical_reference":
+            if not value:
+                raise ValueError(f"Empty technical reference in requirement: {title}")
+            if value not in references:
+                references.append(value)
+            continue
         if key:
             metadata[key] = value
             continue
@@ -71,6 +79,7 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
         milestone=metadata.get("milestone"),
         labels=labels,
         tasks=tasks,
+        technical_references=references,
     )
 
 
