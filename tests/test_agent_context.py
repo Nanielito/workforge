@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
@@ -18,6 +19,69 @@ from workforge.cli import (
 )
 from workforge.config import WorkspaceConfig, WorkspaceRuntime
 from workforge.models import CreatedItem, ItemStatus, TaskStatus
+from workforge.providers.trello import TrelloProvider
+
+
+def test_context_commands_reload_impacts_and_skip_ambiguous_references(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: test\n")
+    source = tmp_path / "requirements.md"
+    source.write_text(
+        "## Ambiguous\nTechnical reference: docs/ambiguous.md\n"
+        "## AMBIGUOUS\n## Legacy\n- Existing task\n"
+    )
+    output = tmp_path / "output" / source.stem
+    output.mkdir(parents=True)
+    (output / "items.json").write_text(
+        '[{"provider":"trello","id":"1","title":"Ambiguous"},'
+        '{"provider":"trello","id":"2","title":"Legacy"}]'
+    )
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        parts = request.url.path.split("/")
+        assert parts[1:3] == ["1", "cards"]
+        assert parts[3] in {"1", "2"}
+        if parts[4:] == ["checklists"]:
+            return httpx.Response(200, json=[])
+        assert not parts[4:]
+        return httpx.Response(200, json={"id": parts[3]})
+
+    def build_provider(name, config, env):
+        assert name == "trello"
+        return TrelloProvider(
+            {"list_id": "test-list"},
+            {"TRELLO_API_KEY": "test-key", "TRELLO_API_TOKEN": "test-token"},
+            transport=httpx.MockTransport(respond),
+        )
+
+    def unexpected_provider(*args):
+        pytest.fail("Recording a local suggestion must not construct a provider")
+
+    options = [str(source), "--workspace", str(tmp_path)]
+    runner = CliRunner()
+    monkeypatch.setattr("workforge.cli.build_provider", unexpected_provider)
+    result = runner.invoke(app, [
+        "record-documentation-impact", *options, "--item", "1",
+        "--document", "docs/review.md", "--reason", "Check the contract",
+        "--provenance", "test review",
+    ])
+    assert result.exit_code == 0, result.exception
+
+    monkeypatch.setattr("workforge.cli.build_provider", build_provider)
+    result = runner.invoke(app, ["agent-context", *options, "--save"])
+    assert result.exit_code == 0, result.exception
+    context = (output / "agent-context.md").read_text()
+    assert "docs/review.md" in context
+    assert "Technical References" not in context
+    assert "## Legacy" in context
+
+    for item, expected in [("1", True), ("2", False)]:
+        result = runner.invoke(app, ["item-context", *options, "--item", item])
+        assert result.exit_code == 0, result.exception
+        assert ("docs/review.md" in result.stdout) is expected
+        assert "Technical References" not in result.stdout
 
 
 def test_record_documentation_impact_is_local_and_scoped(tmp_path: Path) -> None:
