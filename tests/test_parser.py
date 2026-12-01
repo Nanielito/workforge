@@ -1,5 +1,35 @@
+import pytest
+
 from workforge.config import WorkspaceConfig
 from workforge.core.parser import parse_markdown_requirements
+
+
+def test_dependencies_resolve_forward_references() -> None:
+    first, second, legacy = parse_markdown_requirements(
+        "## Frontend\nID: ui\nDepends_on: api, schema\n"
+        "## Backend\nID: api\n## Schema\nID: schema\n",
+        WorkspaceConfig(name="parser-test"),
+    )
+    assert first.model_dump()["depends_on"] == ["api", "schema"]
+    assert second.model_dump()["requirement_id"] == "api"
+    assert "depends_on" not in legacy.model_dump()
+    assert "requirement_id" not in parse_markdown_requirements(
+        "## Legacy", WorkspaceConfig(name="parser-test")
+    )[0].model_dump()
+
+
+@pytest.mark.parametrize(
+    ("markdown", "error"),
+    [
+        ("## A\nID: a\n## B\nID: a", "Duplicate requirement ID"),
+        ("## A\nDepends_on: missing", "unknown requirement ID"),
+        ("## A\nID: a\nDepends_on: a", "cannot depend on itself"),
+        ("## A\nID: a\nDepends_on: b\n## B\nID: b\nDepends_on: a", "Dependency cycle"),
+    ],
+)
+def test_rejects_invalid_dependencies(markdown: str, error: str) -> None:
+    with pytest.raises(ValueError, match=error):
+        parse_markdown_requirements(markdown, WorkspaceConfig(name="parser-test"))
 
 
 def test_technical_references_serialize_only_when_present() -> None:

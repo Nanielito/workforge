@@ -50,7 +50,7 @@ def preview(
     save: bool = typer.Option(False, "--save", help="Save preview output under workspace output/<input-name>/preview.json."),
 ) -> None:
     runtime = load_workspace(workspace)
-    requirements = parse_markdown_requirements(input_file.read_text(), runtime.config)
+    requirements = _parse_requirements(input_file, runtime)
     output = [item.model_dump() for item in requirements]
     _echo_json(output)
     if save:
@@ -238,7 +238,7 @@ async def _create(
 ) -> None:
     runtime = load_workspace(workspace)
     config = runtime.config
-    requirements = parse_markdown_requirements(input_file.read_text(), config)
+    requirements = _parse_requirements(input_file, runtime)
 
     if dry_run or (config.defaults.dry_run and not execute):
         output = [item.model_dump() for item in requirements]
@@ -246,6 +246,9 @@ async def _create(
         if save:
             _save_output(runtime.path, input_file, "preview.json", output)
         return
+
+    if any(item.depends_on for item in requirements):
+        raise typer.BadParameter("Dependencies are preview-only until provider synchronization is available.")
 
     selected_provider = provider_name or config.default_provider
     provider_config = config.providers.get(selected_provider, {})
@@ -269,7 +272,7 @@ async def _update(
 ) -> None:
     runtime = load_workspace(workspace)
     selected_provider = provider_name or runtime.config.default_provider
-    requirements = parse_markdown_requirements(input_file.read_text(), runtime.config)
+    requirements = _parse_requirements(input_file, runtime)
     items = _load_created_items(runtime.path, input_file, selected_provider)
     matches = [(_find_created_item_by_title(items, requirement.title), requirement) for requirement in requirements]
 
@@ -283,6 +286,13 @@ async def _update(
     _echo_json([status.model_dump() for status in statuses])
     if save:
         await _refresh_saved_context(runtime, input_file, provider_name)
+
+
+def _parse_requirements(input_file: Path, runtime: WorkspaceRuntime) -> list[Requirement]:
+    try:
+        return parse_markdown_requirements(input_file.read_text(), runtime.config)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
 
 
 def _task_update_preview(item: CreatedItem, requirement: Requirement) -> dict[str, Any]:
