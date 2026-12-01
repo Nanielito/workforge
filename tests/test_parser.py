@@ -2,6 +2,24 @@ from workforge.config import WorkspaceConfig
 from workforge.core.parser import parse_markdown_requirements
 
 
+def test_technical_references_serialize_only_when_present() -> None:
+    requirements = parse_markdown_requirements(
+        "## With references\n"
+        "Technical reference: docs/adr.md\n"
+        "Technical reference: https://example.com/contract\n"
+        "Technical reference: docs/adr.md\n"
+        "- Implement\n"
+        "## Without references\n",
+        WorkspaceConfig(name="parser-test"),
+    )
+    assert requirements[0].model_dump()["technical_references"] == [
+        "docs/adr.md",
+        "https://example.com/contract",
+    ]
+    assert [task.title for task in requirements[0].tasks] == ["Implement"]
+    assert "technical_references" not in requirements[1].model_dump()
+
+
 def test_parse_markdown_requirements() -> None:
     config = WorkspaceConfig(
         name="parser-test",
