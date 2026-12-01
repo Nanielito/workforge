@@ -393,6 +393,13 @@ Shopify asked us to explain what customer data is collected and why.
 
 Each `##` section becomes one provider-neutral requirement.
 
+Use `ID: api` on a prerequisite and `Depends_on: api` on the requirement it
+blocks. Separate multiple IDs with commas. IDs are case-sensitive and resolve
+within the same Markdown file, including references to later sections.
+WorkForge rejects duplicate IDs, missing references, self-dependencies, and
+cycles. Preview includes the validated references. Creating items with
+dependencies requires provider synchronization support.
+
 ## Output Files
 
 Saved output is grouped by input filename under the selected workspace:

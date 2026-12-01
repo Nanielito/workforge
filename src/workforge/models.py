@@ -21,12 +21,18 @@ class Requirement(BaseModel):
     labels: list[str] = Field(default_factory=list)
     tasks: list[WorkTask] = Field(default_factory=list)
     technical_references: list[str] = Field(default_factory=list)
+    requirement_id: str | None = None
+    depends_on: list[str] = Field(default_factory=list)
 
     @model_serializer(mode="wrap")
     def _serialize(self, handler):
         data = handler(self)
         if not self.technical_references:
             data.pop("technical_references", None)
+        if self.requirement_id is None:
+            data.pop("requirement_id", None)
+        if not self.depends_on:
+            data.pop("depends_on", None)
         return data
 
 

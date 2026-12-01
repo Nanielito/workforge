@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from graphlib import CycleError, TopologicalSorter
 
 from workforge.config import WorkspaceConfig
 from workforge.models import Priority, Requirement, WorkTask
@@ -11,12 +12,33 @@ META_PREFIXES = {
     "namespace": "namespace",
     "milestone": "milestone",
     "technical reference": "technical_reference",
+    "id": "requirement_id",
+    "depends_on": "depends_on",
 }
 
 
 def parse_markdown_requirements(content: str, config: WorkspaceConfig) -> list[Requirement]:
     sections = _split_h2_sections(content)
-    return [_parse_section(title, lines, config) for title, lines in sections]
+    requirements = [_parse_section(title, lines, config) for title, lines in sections]
+    ids: dict[str, Requirement] = {}
+    for requirement in requirements:
+        ref = requirement.requirement_id
+        if ref is None:
+            continue
+        if ref in ids:
+            raise ValueError(f"Duplicate requirement ID: {ref}")
+        ids[ref] = requirement
+    for requirement in requirements:
+        for dependency in requirement.depends_on:
+            if dependency == requirement.requirement_id:
+                raise ValueError(f"{requirement.title} cannot depend on itself")
+            if dependency not in ids:
+                raise ValueError(f"{requirement.title} depends on unknown requirement ID: {dependency}")
+    try:
+        TopologicalSorter({ref: requirement.depends_on for ref, requirement in ids.items()}).prepare()
+    except CycleError as exc:
+        raise ValueError(f"Dependency cycle: {' -> '.join(exc.args[1])}") from None
+    return requirements
 
 
 def _split_h2_sections(content: str) -> list[tuple[str, list[str]]]:
@@ -58,6 +80,8 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
                 references.append(value)
             continue
         if key:
+            if key in {"requirement_id", "depends_on"} and key in metadata:
+                raise ValueError(f"Repeated dependency metadata in requirement: {title}")
             metadata[key] = value
             continue
 
@@ -69,6 +93,9 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
 
     labels = _split_csv(metadata.get("labels", ""))
     priority = metadata.get("priority", "medium")
+    requirement_id = metadata.get("requirement_id")
+    if requirement_id is not None and (not requirement_id or "," in requirement_id):
+        raise ValueError(f"Invalid requirement ID in: {title}")
 
     return Requirement(
         title=title,
@@ -80,6 +107,8 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
         labels=labels,
         tasks=tasks,
         technical_references=references,
+        requirement_id=requirement_id,
+        depends_on=list(dict.fromkeys(_split_csv(metadata.get("depends_on", "")))),
     )
 
 
