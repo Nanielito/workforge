@@ -197,6 +197,19 @@ workforge item-context workspaces/trello-example/inbox/sample-requirements.md \
   --save
 ```
 
+Record a local suggestion to review documentation for a saved item:
+
+```bash
+workforge record-documentation-impact requirements.md --workspace .workforge \
+  --item 48 --document docs/architecture.md --reason "The item contract changed" \
+  --provenance "implementation review" --evidence src/models.py
+```
+
+`--evidence` is optional. Generate agent or item context again to see the
+suggestion. WorkForge stores each distinct suggestion as a JSON file under
+`output/<input-name>/documentation-impacts/`. Keep that directory if you
+need to retain the suggestions when cleaning generated output.
+
 Mark a provider checklist task as complete:
 
 ```bash
