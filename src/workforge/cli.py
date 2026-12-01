@@ -2,7 +2,9 @@ import asyncio
 import json
 import re
 import unicodedata
+from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 import typer
@@ -10,7 +12,7 @@ import yaml
 
 from workforge.config import WorkspaceRuntime, load_workspace
 from workforge.core.parser import parse_markdown_requirements
-from workforge.models import CreatedItem, ItemStatus, Requirement
+from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
 from workforge.providers.registry import build_provider
 
 app = typer.Typer(no_args_is_help=True)
@@ -128,6 +130,46 @@ def item_context(
     save: bool = typer.Option(False, "--save", help="Save focused item context under workspace output/<input-name>/items/."),
 ) -> None:
     asyncio.run(_item_context(input_file, workspace, item, provider, save))
+
+
+@app.command("record-documentation-impact")
+def record_documentation_impact(
+    input_file: Path,
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    item: str = typer.Option(..., "--item", "-i"),
+    document: str = typer.Option(..., "--document"),
+    reason: str = typer.Option(..., "--reason"),
+    provenance: str = typer.Option(..., "--provenance"),
+    evidence: str | None = typer.Option(None, "--evidence"),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+) -> None:
+    """Record a local suggestion to review a document."""
+    if not all(value.strip() for value in (document, reason, provenance)):
+        raise typer.BadParameter("Document, reason, and provenance must be non-empty.")
+    runtime = load_workspace(workspace)
+    selected = provider or runtime.config.default_provider
+    target = _find_created_item(_load_created_items(runtime.path, input_file, selected), item)
+    impact = DocumentationImpact(
+        provider=target.provider,
+        item_id=target.id,
+        document=document.strip(),
+        reason=reason.strip(),
+        provenance=provenance.strip(),
+        evidence=(evidence or "").strip() or None,
+    )
+    directory = _impact_directory(runtime.path, input_file)
+    directory.mkdir(parents=True, exist_ok=True)
+    payload = impact.model_dump_json()
+    path = directory / (sha256(payload.encode()).hexdigest() + ".json")
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as temporary:
+        temp_path = Path(temporary.name)
+        try:
+            temporary.write(payload + "\n")
+            temporary.close()
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+    typer.echo(impact.model_dump_json(indent=2))
 
 
 @app.command("complete-task")
@@ -295,7 +337,10 @@ async def _status(input_file: Path, workspace: Path, provider_name: str | None, 
 async def _agent_context(input_file: Path, workspace: Path, provider_name: str | None, save: bool) -> None:
     runtime = load_workspace(workspace)
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
-    output = _build_agent_context(statuses, _load_technical_references(runtime, input_file, provider_name))
+    output = _build_agent_context(
+        statuses, _load_technical_references(runtime, input_file, provider_name),
+        _load_documentation_impacts(runtime.path, input_file),
+    )
     typer.echo(output)
     if save:
         _save_text_output(runtime.path, input_file, "agent-context.md", output)
@@ -312,7 +357,9 @@ async def _item_context(
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
     status = _find_item_status(statuses, item_ref)
     references = _load_technical_references(runtime, input_file, provider_name)
-    output = _build_item_context(status, references.get(status.id, []))
+    output = _build_item_context(
+        status, references.get(status.id, []), _load_documentation_impacts(runtime.path, input_file)
+    )
     typer.echo(output)
     if save:
         output_path = _item_context_path(runtime.path, input_file, status)
@@ -414,7 +461,8 @@ async def _refresh_saved_context(
     status_output = [status.model_dump() for status in statuses]
     _save_output(runtime.path, input_file, "status.json", status_output)
     references = _load_technical_references(runtime, input_file, provider_name)
-    _save_text_output(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses, references))
+    impacts = _load_documentation_impacts(runtime.path, input_file)
+    _save_text_output(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses, references, impacts))
 
 
 async def _load_item_statuses(
@@ -527,8 +575,33 @@ def _reference_lines(heading: str, references: list[str]) -> list[str]:
     return [heading, "", *(f"- {reference}" for reference in references), ""]
 
 
+def _impact_directory(workspace: Path, input_file: Path) -> Path:
+    return _output_dir_for(workspace, input_file) / "documentation-impacts"
+
+
+def _load_documentation_impacts(workspace: Path, input_file: Path) -> list[DocumentationImpact]:
+    return [
+        DocumentationImpact.model_validate_json(path.read_text(encoding="utf-8"))
+        for path in sorted(_impact_directory(workspace, input_file).glob("*.json"))
+    ]
+
+
+def _impact_lines(heading: str, status: ItemStatus, impacts: list[DocumentationImpact]) -> list[str]:
+    entries = []
+    for impact in impacts:
+        if (impact.provider, impact.item_id) != (status.provider, status.id):
+            continue
+        entry = f"- {impact.document} — {impact.reason} (Source: {impact.provenance})"
+        if impact.evidence:
+            entry += f" Evidence: {impact.evidence}"
+        entries.append(entry)
+    return [heading, "", *entries, ""] if entries else []
+
+
 def _build_agent_context(
-    statuses: list[ItemStatus], references: dict[str, list[str]] | None = None
+    statuses: list[ItemStatus],
+    references: dict[str, list[str]] | None = None,
+    impacts: list[DocumentationImpact] | None = None,
 ) -> str:
     lines = ["# WorkForge Agent Context", ""]
 
@@ -547,6 +620,7 @@ def _build_agent_context(
                 f"Progress: {len(completed_tasks)}/{total_tasks} tasks complete",
                 "",
                 *_reference_lines("### Technical References", (references or {}).get(status.id, [])),
+                *_impact_lines("### Suggested Documentation Impacts", status, impacts or []),
                 "### Pending Tasks",
                 "",
             ]
@@ -567,7 +641,11 @@ def _build_agent_context(
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _build_item_context(status: ItemStatus, references: list[str] | None = None) -> str:
+def _build_item_context(
+    status: ItemStatus,
+    references: list[str] | None = None,
+    impacts: list[DocumentationImpact] | None = None,
+) -> str:
     total_tasks = len(status.tasks)
     pending_tasks = [task for task in status.tasks if not task.done]
     completed_tasks = [task for task in status.tasks if task.done]
@@ -581,6 +659,7 @@ def _build_item_context(status: ItemStatus, references: list[str] | None = None)
         f"Progress: {len(completed_tasks)}/{total_tasks} tasks complete",
         "",
         *_reference_lines("## Technical References", references or []),
+        *_impact_lines("## Suggested Documentation Impacts", status, impacts or []),
         "## Implementation Focus",
         "",
         "Work only on this item unless the implementation requires a small supporting change.",

@@ -56,6 +56,15 @@ class ItemStatus(BaseModel):
         return sum(1 for task in self.tasks if task.done)
 
 
+class DocumentationImpact(BaseModel):
+    provider: str
+    item_id: str
+    document: str
+    reason: str
+    provenance: str
+    evidence: str | None = None
+
+
 class ProviderCheck(BaseModel):
     provider: str
     ok: bool

@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
 from workforge.cli import (
     _build_agent_context,
@@ -9,12 +10,41 @@ from workforge.cli import (
     _find_created_item_by_title,
     _find_item_status,
     _load_created_items,
+    _load_documentation_impacts,
     _load_technical_references,
     _item_context_path,
     _slugify,
+    app,
 )
 from workforge.config import WorkspaceConfig, WorkspaceRuntime
 from workforge.models import CreatedItem, ItemStatus, TaskStatus
+
+
+def test_record_documentation_impact_is_local_and_scoped(tmp_path: Path) -> None:
+    source = Path("discovered")
+    (tmp_path / "workforge.yaml").write_text("name: test\n")
+    output = tmp_path / "output" / source.stem
+    output.mkdir(parents=True)
+    (output / "items.json").write_text('[{"provider":"trello","id":"1","title":"Item"}]')
+    command = [
+        "record-documentation-impact", str(source), "--workspace", str(tmp_path),
+        "--item", "1", "--document", "docs/adr.md", "--reason", "Contract changed",
+        "--provenance", "review agent", "--evidence", "src/models.py",
+    ]
+    runner = CliRunner()
+    for _ in range(2):
+        result = runner.invoke(app, command)
+        assert result.exit_code == 0, result.exception
+
+    impacts = _load_documentation_impacts(tmp_path, source)
+    assert len(impacts) == 1
+    status = ItemStatus(provider="trello", id="1", title="Item")
+    other = ItemStatus(provider="github", id="1", title="Other")
+    assert "docs/adr.md — Contract changed (Source: review agent) Evidence: src/models.py" in (
+        _build_agent_context([status, other], impacts=impacts)
+    )
+    assert "docs/adr.md" in _build_item_context(status, impacts=impacts)
+    assert "docs/adr.md" not in _build_item_context(other, impacts=impacts)
 
 
 def test_context_uses_saved_title_to_match_references(tmp_path: Path) -> None:
