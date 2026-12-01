@@ -9,10 +9,29 @@ from workforge.cli import (
     _find_created_item_by_title,
     _find_item_status,
     _load_created_items,
+    _load_technical_references,
     _item_context_path,
     _slugify,
 )
+from workforge.config import WorkspaceConfig, WorkspaceRuntime
 from workforge.models import CreatedItem, ItemStatus, TaskStatus
+
+
+def test_context_uses_saved_title_to_match_references(tmp_path: Path) -> None:
+    runtime = WorkspaceRuntime(path=tmp_path, config=WorkspaceConfig(name="test"))
+    source = tmp_path / "requirements.md"
+    output = tmp_path / "output" / "requirements"
+    output.mkdir(parents=True)
+    (output / "items.json").write_text('[{"provider":"trello","id":"1","title":"Original title"}]')
+    source.write_text("## Original title\nTechnical reference: docs/adr.md\n")
+    status = ItemStatus(provider="trello", id="1", title="Renamed remotely")
+
+    references = _load_technical_references(runtime, source, None)
+    assert "- docs/adr.md" in _build_agent_context([status], references)
+    assert "- docs/adr.md" in _build_item_context(status, references[status.id])
+    source.write_text(source.read_text() + "\n## ORIGINAL TITLE\n")
+    assert _load_technical_references(runtime, source, None) == {}
+    assert _load_technical_references(runtime, tmp_path / "discovered", None) == {}
 
 
 def test_load_created_items_filters_by_provider(tmp_path: Path) -> None:
