@@ -3,6 +3,10 @@ from abc import ABC, abstractmethod
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement
 
 
+class DependencyError(RuntimeError):
+    """Dependency failure whose message is safe to show to the user."""
+
+
 class PlanningProvider(ABC):
     name: str
     supports_dependencies = False

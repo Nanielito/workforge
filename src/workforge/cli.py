@@ -13,6 +13,7 @@ import yaml
 from workforge.config import WorkspaceRuntime, load_workspace
 from workforge.core.parser import parse_markdown_requirements
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
+from workforge.providers.base import DependencyError
 from workforge.providers.registry import build_provider
 
 app = typer.Typer(no_args_is_help=True)
@@ -273,13 +274,14 @@ async def _create(
             prerequisite = by_ref[ref]
             try:
                 await provider.add_dependency(item, prerequisite)
-            except Exception:
+            except Exception as error:
                 if save:
                     _save_output(runtime.path, input_file, "items.json", created)
                 else:
                     _echo_json(created)
                 typer.echo(
-                    f"Items were created, but linking {item.id} to prerequisite {prerequisite.id} failed.",
+                    f"Items were created, but linking {item.id} to prerequisite {prerequisite.id} failed."
+                    + (f" {error}" if isinstance(error, DependencyError) else ""),
                     err=True,
                 )
                 raise typer.Exit(1) from None

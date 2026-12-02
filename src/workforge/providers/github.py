@@ -4,7 +4,7 @@ from typing import Any
 import httpx
 
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
-from workforge.providers.base import PlanningProvider
+from workforge.providers.base import DependencyError, PlanningProvider
 
 
 _CHECK_QUERY = """
@@ -101,6 +101,7 @@ _TASK_PATTERN = re.compile(r"^- \[([ xX])\] (.+)$")
 
 class GitHubProvider(PlanningProvider):
     name = "github"
+    supports_dependencies = True
 
     def __init__(
         self,
@@ -190,6 +191,40 @@ class GitHubProvider(PlanningProvider):
             url=issue.get("html_url"),
             title=issue.get("title") or requirement.title,
         )
+
+    async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
+        self._require_configuration()
+        if any(
+            ref.provider != self.name or not re.fullmatch(r"[1-9][0-9]*", ref.id)
+            for ref in (item, prerequisite)
+        ):
+            raise DependencyError("GitHub dependencies require two GitHub issue numbers.")
+
+        try:
+            async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+                blocker = await self._get_issue(client, prerequisite.id)
+                issue_id = blocker.get("id") if isinstance(blocker, dict) else None
+                if type(issue_id) is not int or issue_id < 1:
+                    raise DependencyError("GitHub did not return a valid prerequisite issue ID.")
+                response = await client.post(
+                    f"https://api.github.com/repos/{self.owner}/{self.repository}/issues/{item.id}/dependencies/blocked_by",
+                    headers=self._rest_headers(),
+                    json={"issue_id": issue_id},
+                )
+                response.raise_for_status()
+        except httpx.HTTPStatusError as error:
+            status = error.response.status_code
+            reason = {
+                401: "check the workspace token",
+                403: "check Issues write access or rate limits",
+                404: "check that both issues exist and the token can access them",
+                422: "GitHub rejected the dependency",
+            }.get(status, "GitHub could not complete the request")
+            raise DependencyError(f"GitHub dependency request failed (HTTP {status}): {reason}.") from None
+        except httpx.RequestError:
+            raise DependencyError("GitHub dependency request failed. Check network access.") from None
+        except ValueError:
+            raise DependencyError("GitHub returned an invalid prerequisite response.") from None
 
     def _missing_configuration(self) -> list[str]:
         return [

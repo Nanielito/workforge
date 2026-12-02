@@ -5,8 +5,43 @@ import httpx
 import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
+from workforge.providers.base import DependencyError
 from workforge.providers.github import GitHubProvider, _sync_tasks_in_issue_body
 from workforge.providers.registry import build_provider
+
+
+@pytest.mark.parametrize(
+    ("lookup_status", "link_status", "message"),
+    [(200, 201, None), (404, None, "both issues exist"), (200, 403, "Issues write"), (200, 422, "rejected")],
+)
+def test_add_dependency_uses_numeric_prerequisite_id(lookup_status, link_status, message) -> None:
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path))
+        if request.method == "GET":
+            return httpx.Response(lookup_status, json={"id": 4321, "message": "secret-token"})
+        assert json.loads(request.content) == {"issue_id": 4321}
+        return httpx.Response(link_status, json={"message": "secret-token"})
+
+    provider = GitHubProvider(
+        {"owner": "owner", "repository": "workforge", "project_number": 1},
+        {"GITHUB_TOKEN": "secret-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    blocked = CreatedItem(provider="github", id="12", title="Blocked")
+    prerequisite = CreatedItem(provider="github", id="34", title="Prerequisite")
+    if message:
+        with pytest.raises(DependencyError, match=message) as error:
+            asyncio.run(provider.add_dependency(blocked, prerequisite))
+        assert "secret-token" not in str(error.value)
+    else:
+        asyncio.run(provider.add_dependency(blocked, prerequisite))
+
+    expected = [("GET", "/repos/owner/workforge/issues/34")]
+    if link_status:
+        expected.append(("POST", "/repos/owner/workforge/issues/12/dependencies/blocked_by"))
+    assert requests == expected
 
 
 def test_check_rejects_missing_configuration() -> None:
