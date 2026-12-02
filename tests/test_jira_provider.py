@@ -5,8 +5,57 @@ import httpx
 import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
+from workforge.providers.base import DependencyError
 from workforge.providers.jira import JiraProvider, _find_adf_task, _sync_adf_tasks, _task_statuses_from_adf
 from workforge.providers.registry import build_provider
+
+
+@pytest.mark.parametrize(
+    ("link_type", "config", "post_status", "error"),
+    [
+        ({"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, {}, 201, None),
+        ({"name": "Depends", "inward": "enables", "outward": "requires"},
+         {"dependency_link_type": "Depends", "dependency_blocked_by": "requires"}, 201, None),
+        ({"name": "Relates"}, {}, None, "link type was not found"),
+        ({"name": "Blocks", "inward": "is blocked by", "outward": "is blocked by"},
+         {}, None, "unique blocked-by label"),
+        ({"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, {}, 403, "Link Issues"),
+    ],
+)
+def test_add_dependency_resolves_link_type_and_direction(link_type, config, post_status, error) -> None:
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path))
+        if request.method == "GET":
+            return httpx.Response(200, json={"issueLinkTypes": [link_type]})
+        assert post_status is not None
+        inward, outward = ("WF-12", "WF-13") if config else ("WF-13", "WF-12")
+        assert json.loads(request.content) == {
+            "type": {"name": link_type["name"]},
+            "inwardIssue": {"key": inward},
+            "outwardIssue": {"key": outward},
+        }
+        return httpx.Response(post_status, json={"errorMessages": ["secret-token user@example.com"]})
+
+    provider = JiraProvider(
+        {"site_url": "https://example.atlassian.net", "project_key": "WF", "issue_type": "Task", **config},
+        {"JIRA_EMAIL": "user@example.com", "JIRA_API_TOKEN": "secret-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    blocked = CreatedItem(provider="jira", id="WF-12", title="Blocked")
+    prerequisite = CreatedItem(provider="jira", id="WF-13", title="Prerequisite")
+    if error:
+        with pytest.raises(DependencyError, match=error) as exc:
+            asyncio.run(provider.add_dependency(blocked, prerequisite))
+        assert "secret-token" not in str(exc.value)
+        assert "user@example.com" not in str(exc.value)
+    else:
+        asyncio.run(provider.add_dependency(blocked, prerequisite))
+    expected = [("GET", "/rest/api/3/issueLinkType")]
+    if post_status is not None:
+        expected.append(("POST", "/rest/api/3/issueLink"))
+    assert requests == expected
 
 
 def test_check_rejects_missing_or_invalid_configuration() -> None:

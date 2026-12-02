@@ -406,10 +406,15 @@ still lists the created items. Check the provider before retrying, since
 running `create` again can create duplicates.
 
 GitHub Projects creates native blocked-by relationships on the underlying
-issues using the workspace token's Issues write access. Jira Cloud and Trello
-currently reject dependency creation before writing items. Jira is planned to
-use native Blocks links. Trello is planned to use links between cards and a
-separate dependency checklist without enforcing a block.
+issues using the workspace token's Issues write access. Jira Cloud creates
+native Blocks links and requires issue linking to be enabled and the Browse
+Projects and Link Issues permissions. For customized Jira link types, set
+`dependency_link_type` (default `Blocks`) and `dependency_blocked_by` (default
+`is blocked by`) under `providers.jira`. Use the exact name and the label
+that appears on the blocked issue.
+
+Trello currently rejects dependency creation before writing cards. Its planned
+representation uses linked cards and a separate dependency checklist.
 
 ## Output Files
 

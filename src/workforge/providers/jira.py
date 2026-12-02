@@ -4,11 +4,12 @@ from urllib.parse import urlparse
 import httpx
 
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
-from workforge.providers.base import PlanningProvider
+from workforge.providers.base import DependencyError, PlanningProvider
 
 
 class JiraProvider(PlanningProvider):
     name = "jira"
+    supports_dependencies = True
 
     def __init__(
         self,
@@ -22,6 +23,8 @@ class JiraProvider(PlanningProvider):
         self.labels = config.get("labels", {})
         self.versions = config.get("versions", {})
         self.status = config.get("status", {})
+        self.dependency_link_type = config.get("dependency_link_type", "Blocks")
+        self.dependency_blocked_by = config.get("dependency_blocked_by", "is blocked by")
         self.email = env.get("JIRA_EMAIL", "")
         self.api_token = env.get("JIRA_API_TOKEN", "")
         self.transport = transport
@@ -120,6 +123,57 @@ class JiraProvider(PlanningProvider):
             url=f"{self.site_url}/browse/{issue['key']}",
             title=requirement.title,
         )
+
+    async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
+        if error := self._configuration_error():
+            raise DependencyError(error)
+        if any(ref.provider != self.name or not ref.id.strip() for ref in (item, prerequisite)):
+            raise DependencyError("Jira dependencies require two Jira issue keys.")
+        name, label = self.dependency_link_type, self.dependency_blocked_by
+        if any(not isinstance(value, str) or not value.strip() for value in (name, label)):
+            raise DependencyError("Jira dependency link type and blocked-by label must be nonempty strings.")
+
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.site_url,
+                auth=(self.email, self.api_token),
+                timeout=20,
+                transport=self.transport,
+            ) as client:
+                response = await client.get("/rest/api/3/issueLinkType")
+                response.raise_for_status()
+                link_type = next(
+                    (entry for entry in response.json()["issueLinkTypes"] if entry["name"] == name),
+                    None,
+                )
+                if link_type is None:
+                    raise DependencyError("Jira dependency link type was not found. Check dependency_link_type.")
+                inward = link_type.get("inward") == label
+                outward = link_type.get("outward") == label
+                if inward == outward:
+                    raise DependencyError("Jira requires a unique blocked-by label. Check dependency_blocked_by.")
+                response = await client.post(
+                    "/rest/api/3/issueLink",
+                    json={
+                        "type": {"name": name},
+                        "inwardIssue": {"key": prerequisite.id if inward else item.id},
+                        "outwardIssue": {"key": item.id if inward else prerequisite.id},
+                    },
+                )
+                response.raise_for_status()
+        except httpx.HTTPStatusError as error:
+            status = error.response.status_code
+            reason = {
+                400: "check issue linking and the configured link type",
+                401: "check the workspace credentials",
+                403: "check Browse Projects and Link Issues permissions",
+                404: "check that issue linking is enabled and both issues are accessible",
+            }.get(status, "Jira could not complete the request")
+            raise DependencyError(f"Jira dependency request failed (HTTP {status}): {reason}.") from None
+        except httpx.RequestError:
+            raise DependencyError("Jira dependency request failed. Check network access.") from None
+        except (ValueError, KeyError, TypeError):
+            raise DependencyError("Jira returned an invalid issue link type response.") from None
 
     def _label_names_for(self, logical_names: list[str]) -> list[str]:
         if not isinstance(self.labels, dict):
