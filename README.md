@@ -52,6 +52,30 @@ The corresponding CLI names changed:
 Scripts using the v1 names must be updated before upgrading; v2 does not keep
 deprecated aliases.
 
+### Migrating from v2 to v3
+
+Task IDs are optional. Tasks without IDs keep matching by title during
+`update`. WorkForge v3 reserves the `[id:` prefix at the start of a Markdown
+task title. Before upgrading, reword any titles that use that prefix as
+literal text. If those tasks are already synchronized, update them with v2
+first and verify their completion state, since v2 matches tasks by title.
+
+To adopt a stable ID, first add it while keeping the existing title unchanged:
+
+```diff
+-- Review the privacy notice
++- [id: review-privacy] Review the privacy notice
+```
+
+Run `workforge update <requirements.md> --workspace <workspace>` to preview
+the change, then repeat with `--execute` to apply it. Completion carries over
+when the title matches exactly one old task and one new task, ignoring case.
+After that first sync, you can rename or reorder the task while keeping its
+ID, for example `- [id: review-privacy] Review the EU privacy notice`.
+
+Once a task has a stable ID, `status` reports it as the task's `id`. Refresh
+any task IDs cached by scripts and use the new ID with `complete-task --task`.
+
 ## CI
 
 GitHub Actions runs on pull requests and pushes to `main`.
