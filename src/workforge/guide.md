@@ -1,0 +1,59 @@
+# WorkForge CLI guide
+
+Run `workforge --help` to list commands and `workforge COMMAND --help` to
+inspect arguments and flags. The examples use a workspace at `.workforge`.
+
+## Set up a workspace
+
+```sh
+workforge init .workforge --provider github
+```
+
+Supported providers are `github`, `jira`, and `trello`. Edit
+`.workforge/workforge.yaml` for the project or board. Copy `.env.example`
+to `.env` in that workspace and fill in the provider credentials. Keep
+`.env` private. Run `workforge providers test --workspace .workforge` to
+check the configuration. Trello's check verifies required values are present.
+
+## Preview and create items
+
+Save requirements in a Markdown file such as `.workforge/inbox/plan.md`.
+Each `##` heading defines a requirement and each `- ` line defines a task.
+Give a task a stable ID with `- [id: write-tests] Write tests`.
+
+```sh
+workforge preview .workforge/inbox/plan.md --workspace .workforge
+workforge create .workforge/inbox/plan.md --workspace .workforge --execute --save
+```
+
+With the default `defaults.dry_run: true`, `create` previews unless given
+`--execute`. With `dry_run: false`, it writes to the provider by default.
+Use `preview` or `create --dry-run` to guarantee a preview.
+`create --execute --save` saves provider references as
+`.workforge/output/plan/items.json`. Check saved references and provider
+state before retrying a failed create. A retry can duplicate items.
+
+## Work on existing items
+
+```sh
+workforge discover --workspace .workforge --save
+workforge item-context discovered --workspace .workforge --item ITEM_ID
+workforge complete-task discovered --workspace .workforge --item ITEM_ID --task TASK_ID
+```
+
+`discover --save` writes `.workforge/output/discovered/items.json`. Use the
+item ID from discovery and the task ID or an unambiguous title from
+`item-context`. If you used `--output-name`, pass that name instead of
+`discovered`. For items created from a Markdown file, pass that file path
+instead. Use the same workspace and provider across commands.
+
+## Know what a command changes
+
+- Local only: `guide`, `--help`, and `preview`. `init` writes scaffold files.
+  `record-documentation-impact` records a local suggestion.
+- Provider reads: `providers test`, `discover`, `status`, `agent-context`,
+  and `item-context`. `--save` writes local output where supported.
+- Provider writes: `create` can write as configured above. `update` previews
+  saved items by default and writes with `--execute`. `complete-task`,
+  `claim-item`, `move-item`, and `comment-item` write immediately and can
+  also refresh local output. Confirm intent before invoking a write.
