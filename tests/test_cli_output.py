@@ -9,6 +9,22 @@ from workforge.models import CreatedItem
 from workforge.providers.base import DependencyError
 
 
+def test_guide_is_discoverable_and_runs_without_a_workspace(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    help_result = runner.invoke(app, ["--help"])
+    assert help_result.exit_code == 0
+    assert "workforge guide" in help_result.stdout
+    assert "Print the bundled workflow guide" in help_result.stdout
+
+    result = runner.invoke(app, ["guide"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.startswith("# WorkForge CLI guide\n")
+    assert "workforge complete-task discovered" in result.stdout
+    assert "With `dry_run: false`" in result.stdout
+    assert not result.stderr
+
+
 def test_trello_dependency_preview_keeps_json_provider_neutral(tmp_path: Path) -> None:
     (tmp_path / "workforge.yaml").write_text("name: dependencies\n")
     source = tmp_path / "requirements.md"

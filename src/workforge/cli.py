@@ -3,6 +3,7 @@ import json
 import re
 import unicodedata
 from hashlib import sha256
+from importlib.resources import files
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -16,12 +17,17 @@ from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requi
 from workforge.providers.base import DependencyError
 from workforge.providers.registry import build_provider, dependency_preview_note
 
-app = typer.Typer(no_args_is_help=True)
-providers_app = typer.Typer(no_args_is_help=True)
+app = typer.Typer(no_args_is_help=True, help="Manage planning items. Run 'workforge guide' for example workflows.")
+providers_app = typer.Typer(no_args_is_help=True, help="Inspect provider configuration and access.")
 app.add_typer(providers_app, name="providers")
 
 
-@app.command()
+@app.command(help="Print the bundled workflow guide as Markdown.")
+def guide() -> None:
+    typer.echo(files("workforge").joinpath("guide.md").read_text(encoding="utf-8"), nl=False)
+
+
+@app.command(help="Set up a local WorkForge workspace.")
 def init(
     workspace: Path = typer.Argument(Path(".workforge"), help="Workspace directory to create."),
     name: str | None = typer.Option(None, "--name", "-n", help="Workspace name. Defaults to the directory name."),
@@ -44,7 +50,7 @@ def init(
         typer.echo(_project_workspace_gitignore_block(workspace))
 
 
-@app.command()
+@app.command(help="Parse and validate Markdown without contacting the provider.")
 def preview(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -70,7 +76,7 @@ def _preview_requirements(
         _save_output(runtime.path, input_file, "preview.json", output)
 
 
-@app.command()
+@app.command(help="Preview requirements or create items in the provider.")
 def create(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -82,7 +88,7 @@ def create(
     asyncio.run(_create(input_file, workspace, provider, dry_run, execute, save))
 
 
-@app.command()
+@app.command(help="Preview or synchronize tasks on existing items.")
 def update(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -93,7 +99,7 @@ def update(
     asyncio.run(_update(input_file, workspace, provider, execute, save))
 
 
-@app.command()
+@app.command(help="Find existing provider items and optionally save their references.")
 def discover(
     input_file: Path | None = typer.Argument(
         None,
@@ -114,7 +120,7 @@ def discover(
     asyncio.run(_discover(input_file, workspace, provider, label, assignee, status, output_name, save))
 
 
-@app.command()
+@app.command(help="Read live status for saved items.")
 def status(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -124,7 +130,7 @@ def status(
     asyncio.run(_status(input_file, workspace, provider, save))
 
 
-@app.command("agent-context")
+@app.command("agent-context", help="Summarize saved items and their live task status for an agent.")
 def agent_context(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -134,7 +140,7 @@ def agent_context(
     asyncio.run(_agent_context(input_file, workspace, provider, save))
 
 
-@app.command("item-context")
+@app.command("item-context", help="Read focused context for one saved item.")
 def item_context(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -185,7 +191,7 @@ def record_documentation_impact(
     typer.echo(impact.model_dump_json(indent=2))
 
 
-@app.command("complete-task")
+@app.command("complete-task", help="Mark a task complete in the provider.")
 def complete_task(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -197,7 +203,7 @@ def complete_task(
     asyncio.run(_complete_task(input_file, workspace, item, task, provider, save))
 
 
-@app.command("comment-item")
+@app.command("comment-item", help="Post a comment on a provider item.")
 def comment_item(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -209,7 +215,7 @@ def comment_item(
     asyncio.run(_comment_item(input_file, workspace, item, text, provider, save))
 
 
-@app.command("move-item")
+@app.command("move-item", help="Change an item's status in the provider.")
 def move_item(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -221,7 +227,7 @@ def move_item(
     asyncio.run(_move_item(input_file, workspace, item, status, provider, save))
 
 
-@app.command("claim-item")
+@app.command("claim-item", help="Assign an item in the provider.")
 def claim_item(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
@@ -233,7 +239,7 @@ def claim_item(
     asyncio.run(_claim_item(input_file, workspace, item, assignee, provider, save))
 
 
-@providers_app.command("test")
+@providers_app.command("test", help="Check provider configuration and access where supported.")
 def test_provider(
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     provider: str | None = typer.Option(None, "--provider", "-p"),
