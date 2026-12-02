@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from graphlib import CycleError, TopologicalSorter
 
 from workforge.config import WorkspaceConfig
+from workforge.core.tasks import split_task_title
 from workforge.models import Priority, Requirement, WorkTask
 
 
@@ -65,6 +66,7 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
     metadata: dict[str, str] = {}
     description_lines: list[str] = []
     tasks: list[WorkTask] = []
+    task_ids: set[str] = set()
     references: list[str] = []
 
     for line in lines:
@@ -86,7 +88,15 @@ def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) ->
             continue
 
         if stripped.startswith("- "):
-            tasks.append(WorkTask(title=stripped.removeprefix("- ").strip()))
+            text = stripped.removeprefix("- ").strip()
+            task_id, task_title = split_task_title(text)
+            if text.startswith("[id:") and task_id is None:
+                raise ValueError(f"Invalid task ID syntax in requirement: {title}")
+            if task_id is not None:
+                if task_id in task_ids:
+                    raise ValueError(f"Duplicate task ID {task_id} in requirement: {title}")
+                task_ids.add(task_id)
+            tasks.append(WorkTask(title=task_title, id=task_id))
             continue
 
         description_lines.append(stripped)

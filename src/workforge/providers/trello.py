@@ -2,6 +2,7 @@ from typing import Any
 
 import httpx
 
+from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
 from workforge.providers.base import DependencyError, PlanningProvider
 
@@ -64,7 +65,7 @@ class TrelloProvider(PlanningProvider):
             if requirement.tasks:
                 checklist = await self._create_checklist(client, card["id"])
                 for task in requirement.tasks:
-                    await self._create_check_item(client, checklist["id"], task.title)
+                    await self._create_check_item(client, checklist["id"], task_text(task))
 
         return CreatedItem(
             provider=self.name,
@@ -145,16 +146,17 @@ class TrelloProvider(PlanningProvider):
             card = await self._get_card(client, item.id)
             checklists = await self._get_card_checklists(client, item.id)
             managed = [checklist for checklist in checklists if checklist.get("name") == "Tasks"]
-            completed: dict[str, list[bool]] = {}
-            for task in _task_statuses_from_checklists(managed):
-                completed.setdefault(task.title.casefold(), []).append(task.done)
+            completed = task_completion(
+                requirement.tasks,
+                [(entry["name"], entry.get("state") == "complete")
+                 for checklist in managed for entry in checklist.get("checkItems", [])],
+            )
             updated_checklists = [checklist for checklist in checklists if checklist not in managed]
             if requirement.tasks:
                 checklist = await self._create_checklist(client, item.id)
-                for task in requirement.tasks:
-                    created = await self._create_check_item(client, checklist["id"], task.title)
-                    states = completed.get(task.title.casefold(), [])
-                    if states.pop(0) if states else task.done:
+                for task, done in zip(requirement.tasks, completed):
+                    created = await self._create_check_item(client, checklist["id"], task_text(task))
+                    if done:
                         await self._update_check_item_state(client, item.id, created["id"], "complete")
             for checklist in managed:
                 await self._delete_checklist(client, checklist["id"])
@@ -459,9 +461,9 @@ class TrelloProvider(PlanningProvider):
         return response.json()
 
 
-def _task_entries(checklists: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _task_entries(checklists: list[dict[str, Any]]) -> list[tuple[dict[str, Any], str | None, str]]:
     return [
-        entry
+        (entry, *_check_item_identity(checklist, entry))
         for checklist in checklists
         for entry in checklist.get("checkItems", [])
         if not (
@@ -475,12 +477,17 @@ def _task_entries(checklists: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _task_statuses_from_checklists(checklists: list[dict[str, Any]]) -> list[TaskStatus]:
     return [
         TaskStatus(
-            id=check_item.get("id"),
-            title=check_item["name"],
+            id=logical_id or check_item.get("id"),
+            title=title,
             done=check_item.get("state") == "complete",
         )
-        for check_item in _task_entries(checklists)
+        for check_item, logical_id, title in _task_entries(checklists)
     ]
+
+
+def _check_item_identity(checklist: dict[str, Any], entry: dict[str, Any]) -> tuple[str | None, str]:
+    text = entry.get("name", "")
+    return split_task_title(text) if checklist.get("name") == "Tasks" else (None, text)
 
 
 def _card_matches_label(card: dict[str, Any], label_id: str | None) -> bool:
@@ -500,10 +507,11 @@ def _card_matches_member(card: dict[str, Any], member_id: str | None) -> bool:
 def _find_task(checklists: list[dict[str, Any]], task_ref: str) -> dict[str, Any]:
     tasks = _task_entries(checklists)
 
-    exact_matches = [
+    logical = [task for task, task_id, _ in tasks if task_id == task_ref]
+    exact_matches = logical or [
         task
-        for task in tasks
-        if task.get("id") == task_ref or task.get("name", "").casefold() == task_ref.casefold()
+        for task, _, title in tasks
+        if task.get("id") == task_ref or title.casefold() == task_ref.casefold()
     ]
     if len(exact_matches) == 1:
         return exact_matches[0]
@@ -512,8 +520,8 @@ def _find_task(checklists: list[dict[str, Any]], task_ref: str) -> dict[str, Any
 
     partial_matches = [
         task
-        for task in tasks
-        if task_ref.casefold() in task.get("name", "").casefold()
+        for task, _, title in tasks
+        if task_ref.casefold() in title.casefold()
     ]
     if len(partial_matches) == 1:
         return partial_matches[0]

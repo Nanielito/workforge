@@ -9,6 +9,14 @@ Priority = Literal["low", "medium", "high", "urgent"]
 class WorkTask(BaseModel):
     title: str
     done: bool = False
+    id: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        data = handler(self)
+        if self.id is None:
+            data.pop("id", None)
+        return data
 
 
 class Requirement(BaseModel):

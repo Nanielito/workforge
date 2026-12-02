@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
 from workforge.providers.base import DependencyError, PlanningProvider
 
@@ -444,7 +445,7 @@ def _adf_document(requirement: Requirement) -> dict[str, Any]:
                                 "localId": f"workforge-task-{index}",
                                 "state": "DONE" if task.done else "TODO",
                             },
-                            "content": [{"type": "text", "text": task.title}],
+                            "content": [{"type": "text", "text": task_text(task)}],
                         }
                         for index, task in enumerate(requirement.tasks, start=1)
                     ],
@@ -483,11 +484,12 @@ def _task_title(task: dict[str, Any]) -> str:
 def _task_statuses_from_adf(description: dict[str, Any] | None) -> list[TaskStatus]:
     return [
         TaskStatus(
-            id=task.get("attrs", {}).get("localId"),
-            title=_task_title(task),
+            id=logical_id or task.get("attrs", {}).get("localId"),
+            title=title,
             done=task.get("attrs", {}).get("state") == "DONE",
         )
         for task in _managed_adf_tasks(description)
+        for logical_id, title in [split_task_title(_task_title(task))]
     ]
 
 
@@ -501,19 +503,18 @@ def _sync_adf_tasks(description: dict[str, Any], requirement: Requirement) -> di
         ),
         None,
     )
-    completed: dict[str, list[bool]] = {}
-    for task in _managed_adf_tasks(description):
-        completed.setdefault(_task_title(task).casefold(), []).append(task.get("attrs", {}).get("state") == "DONE")
+    completed = task_completion(
+        requirement.tasks,
+        [(_task_title(task), task.get("attrs", {}).get("state") == "DONE") for task in _managed_adf_tasks(description)],
+    )
 
     tasks = []
-    for index, task in enumerate(requirement.tasks, start=1):
-        states = completed.get(task.title.casefold(), [])
-        done = states.pop(0) if states else task.done
+    for index, (task, done) in enumerate(zip(requirement.tasks, completed), start=1):
         tasks.append(
             {
                 "type": "taskItem",
                 "attrs": {"localId": f"workforge-task-{index}", "state": "DONE" if done else "TODO"},
-                "content": [{"type": "text", "text": task.title}],
+                "content": [{"type": "text", "text": task_text(task)}],
             }
         )
 
@@ -545,17 +546,19 @@ def _is_tasks_heading(node: dict[str, Any]) -> bool:
 
 def _find_adf_task(description: dict[str, Any], task_ref: str) -> dict[str, Any]:
     tasks = _managed_adf_tasks(description)
-    exact = [
+    logical = [task for task in tasks if split_task_title(_task_title(task))[0] == task_ref]
+    exact = logical or [
         task
         for task in tasks
-        if task.get("attrs", {}).get("localId") == task_ref or _task_title(task).casefold() == task_ref.casefold()
+        if task.get("attrs", {}).get("localId") == task_ref
+        or split_task_title(_task_title(task))[1].casefold() == task_ref.casefold()
     ]
     if len(exact) == 1:
         return exact[0]
     if len(exact) > 1:
         raise ValueError(f"Multiple tasks matched exactly: {task_ref}")
 
-    partial = [task for task in tasks if task_ref.casefold() in _task_title(task).casefold()]
+    partial = [task for task in tasks if task_ref.casefold() in split_task_title(_task_title(task))[1].casefold()]
     if len(partial) == 1:
         return partial[0]
     if len(partial) > 1:

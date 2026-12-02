@@ -4,6 +4,20 @@ from workforge.config import WorkspaceConfig
 from workforge.core.parser import parse_markdown_requirements
 
 
+def test_task_ids_are_optional_and_unique_per_requirement() -> None:
+    config = WorkspaceConfig(name="test")
+    first, second = parse_markdown_requirements(
+        "## A\n- [id: review] Review\n- Legacy\n## B\n- [id: review] Other", config,
+    )
+    assert first.model_dump()["tasks"] == [
+        {"id": "review", "title": "Review", "done": False},
+        {"title": "Legacy", "done": False},
+    ]
+    assert second.tasks[0].id == "review"
+    with pytest.raises(ValueError, match="Duplicate task ID"):
+        parse_markdown_requirements("## A\n- [id: review] One\n- [id: review] Two", config)
+
+
 def test_dependencies_resolve_forward_references() -> None:
     first, second, legacy = parse_markdown_requirements(
         "## Frontend\nID: ui\nDepends_on: api, schema\n"
