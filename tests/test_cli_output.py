@@ -6,6 +6,7 @@ from typer.testing import CliRunner
 
 from workforge.cli import _output_dir_for, _output_ref_for, _save_output, app
 from workforge.models import CreatedItem
+from workforge.providers.base import DependencyError
 
 
 def test_dependency_preview_and_create_guard(tmp_path: Path) -> None:
@@ -26,8 +27,8 @@ def test_dependency_preview_and_create_guard(tmp_path: Path) -> None:
     assert "does not support dependency synchronization" in create.output
 
 
-@pytest.mark.parametrize("link_fails", [False, True])
-def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, link_fails) -> None:
+@pytest.mark.parametrize("link_error", [None, RuntimeError("sensitive provider response"), DependencyError("Check Issues write access.")])
+def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, link_error) -> None:
     (tmp_path / "workforge.yaml").write_text("name: dependencies\n")
     source = tmp_path / "requirements.md"
     source.write_text("## Frontend\nDepends_on: api\n## API\nID: api\n## Legacy\n")
@@ -42,16 +43,18 @@ def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, l
 
         async def add_dependency(self, item, prerequisite):
             calls.append((item.id, prerequisite.id))
-            if link_fails:
-                raise RuntimeError("sensitive provider response")
+            if link_error:
+                raise link_error
 
     monkeypatch.setattr("workforge.cli.build_provider", lambda *args: Provider())
     result = CliRunner().invoke(app, ["create", str(source), "-w", str(tmp_path), "--execute", "--save"])
     assert calls == ["Frontend", "API", "Legacy", ("1", "2")]
-    assert result.exit_code == int(link_fails), result.output
-    if link_fails:
+    assert result.exit_code == int(link_error is not None), result.output
+    if link_error:
         assert "linking 1 to prerequisite 2 failed" in result.output
         assert "sensitive provider response" not in result.output
+    if isinstance(link_error, DependencyError):
+        assert str(link_error) in result.output
     saved = json.loads((tmp_path / "output/requirements/items.json").read_text())
     assert saved[0]["depends_on"] == ["api"]
     assert saved[1]["requirement_id"] == "api"

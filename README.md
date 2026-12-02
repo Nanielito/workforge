@@ -405,15 +405,11 @@ dependencies alongside the provider item IDs. If linking fails, this file
 still lists the created items. Check the provider before retrying, since
 running `create` again can create duplicates.
 
-Provider support is planned as follows:
-
-- GitHub Projects uses native blocked-by relationships on the underlying issues.
-- Jira Cloud uses native Blocks issue links.
-- Trello uses links between cards and a separate dependency checklist. The
-  checklist describes the prerequisites without enforcing a block.
-
-The built-in adapters reject dependency creation before writing items until
-their respective synchronization support is implemented.
+GitHub Projects creates native blocked-by relationships on the underlying
+issues using the workspace token's Issues write access. Jira Cloud and Trello
+currently reject dependency creation before writing items. Jira is planned to
+use native Blocks links. Trello is planned to use links between cards and a
+separate dependency checklist without enforcing a block.
 
 ## Output Files
 
