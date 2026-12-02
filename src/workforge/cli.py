@@ -247,17 +247,42 @@ async def _create(
             _save_output(runtime.path, input_file, "preview.json", output)
         return
 
-    if any(item.depends_on for item in requirements):
-        raise typer.BadParameter("Dependencies are preview-only until provider synchronization is available.")
-
     selected_provider = provider_name or config.default_provider
     provider_config = config.providers.get(selected_provider, {})
     provider = build_provider(selected_provider, provider_config, runtime.env)
+    if any(item.depends_on for item in requirements) and not provider.supports_dependencies:
+        raise typer.BadParameter(f"{selected_provider} does not support dependency synchronization.")
 
+    items = [await provider.create_requirement(requirement) for requirement in requirements]
+    by_ref = {
+        requirement.requirement_id: item
+        for requirement, item in zip(requirements, items)
+        if requirement.requirement_id is not None
+    }
     created = []
-    for requirement in requirements:
-        created.append((await provider.create_requirement(requirement)).model_dump())
+    for requirement, item in zip(requirements, items):
+        result = item.model_dump()
+        if requirement.requirement_id is not None:
+            result["requirement_id"] = requirement.requirement_id
+        if requirement.depends_on:
+            result["depends_on"] = requirement.depends_on
+        created.append(result)
 
+    for requirement, item in zip(requirements, items):
+        for ref in requirement.depends_on:
+            prerequisite = by_ref[ref]
+            try:
+                await provider.add_dependency(item, prerequisite)
+            except Exception:
+                if save:
+                    _save_output(runtime.path, input_file, "items.json", created)
+                else:
+                    _echo_json(created)
+                typer.echo(
+                    f"Items were created, but linking {item.id} to prerequisite {prerequisite.id} failed.",
+                    err=True,
+                )
+                raise typer.Exit(1) from None
     _echo_json(created)
     if save:
         _save_output(runtime.path, input_file, "items.json", created)

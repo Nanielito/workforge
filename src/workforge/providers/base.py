@@ -5,6 +5,7 @@ from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement
 
 class PlanningProvider(ABC):
     name: str
+    supports_dependencies = False
 
     @abstractmethod
     async def check(self) -> ProviderCheck:
@@ -12,6 +13,10 @@ class PlanningProvider(ABC):
 
     @abstractmethod
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
+        raise NotImplementedError
+
+    async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
+        """Link an item to an item that blocks it."""
         raise NotImplementedError
 
     @abstractmethod
