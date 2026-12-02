@@ -111,6 +111,9 @@ because HTTPX uses it in place of the bundled roots.
 
 ## Quick Start
 
+Run `workforge guide` for an offline quick-start guide included with the CLI.
+It covers setup, preview and creation, and working on saved items.
+
 `uvx` is included with `uv`. If it is not available yet, install `uv` using the
 [official installation guide](https://docs.astral.sh/uv/getting-started/installation/),
 which covers macOS, Linux, Windows, and common package managers.
