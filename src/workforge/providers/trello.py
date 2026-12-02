@@ -6,14 +6,15 @@ from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement
 from workforge.providers.base import DependencyError, PlanningProvider
 
 
-_DEPENDENCIES = "Dependencies"
+_DEPENDENCIES = "Dependencies (WorkForge)"
+_DEPENDENCY_LINK = "[WorkForge prerequisite]("
 
 
 class TrelloProvider(PlanningProvider):
     name = "trello"
     supports_dependencies = True
     dependency_preview_note = (
-        "Trello represents dependencies with a Dependencies checklist and card backlinks. "
+        "Trello represents dependencies with a Dependencies (WorkForge) checklist and card backlinks. "
         "These links do not enforce a block."
     )
 
@@ -97,10 +98,11 @@ class TrelloProvider(PlanningProvider):
                 checklists = await self._get_card_checklists(client, item.id)
                 matching = [checklist for checklist in checklists if checklist.get("name") == _DEPENDENCIES]
                 if len(matching) > 1:
-                    raise DependencyError("Trello found multiple Dependencies checklists on the blocked card.")
+                    raise DependencyError(f"Trello found multiple {_DEPENDENCIES} checklists on the blocked card.")
                 checklist = matching[0] if matching else await self._create_checklist(client, item.id, _DEPENDENCIES)
-                if not any(entry.get("name") == prerequisite_url for entry in checklist.get("checkItems", [])):
-                    await self._create_check_item(client, checklist["id"], prerequisite_url)
+                link = f"{_DEPENDENCY_LINK}{prerequisite_url})"
+                if not any(entry.get("name") == link for entry in checklist.get("checkItems", [])):
+                    await self._create_check_item(client, checklist["id"], link)
 
                 step = "add the dependency backlink attachment"
                 path = f"/cards/{prerequisite.id}/attachments"
@@ -457,6 +459,19 @@ class TrelloProvider(PlanningProvider):
         return response.json()
 
 
+def _task_entries(checklists: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        entry
+        for checklist in checklists
+        for entry in checklist.get("checkItems", [])
+        if not (
+            checklist.get("name") == _DEPENDENCIES
+            and entry.get("name", "").startswith(_DEPENDENCY_LINK)
+            and entry["name"].endswith(")")
+        )
+    ]
+
+
 def _task_statuses_from_checklists(checklists: list[dict[str, Any]]) -> list[TaskStatus]:
     return [
         TaskStatus(
@@ -464,9 +479,7 @@ def _task_statuses_from_checklists(checklists: list[dict[str, Any]]) -> list[Tas
             title=check_item["name"],
             done=check_item.get("state") == "complete",
         )
-        for checklist in checklists
-        if checklist.get("name") != _DEPENDENCIES
-        for check_item in checklist.get("checkItems", [])
+        for check_item in _task_entries(checklists)
     ]
 
 
@@ -485,12 +498,7 @@ def _card_matches_member(card: dict[str, Any], member_id: str | None) -> bool:
 
 
 def _find_task(checklists: list[dict[str, Any]], task_ref: str) -> dict[str, Any]:
-    tasks = [
-        check_item
-        for checklist in checklists
-        if checklist.get("name") != _DEPENDENCIES
-        for check_item in checklist.get("checkItems", [])
-    ]
+    tasks = _task_entries(checklists)
 
     exact_matches = [
         task
