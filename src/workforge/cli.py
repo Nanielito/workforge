@@ -14,7 +14,7 @@ from workforge.config import WorkspaceRuntime, load_workspace
 from workforge.core.parser import parse_markdown_requirements
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
 from workforge.providers.base import DependencyError
-from workforge.providers.registry import build_provider
+from workforge.providers.registry import build_provider, dependency_preview_note
 
 app = typer.Typer(no_args_is_help=True)
 providers_app = typer.Typer(no_args_is_help=True)
@@ -52,6 +52,18 @@ def preview(
 ) -> None:
     runtime = load_workspace(workspace)
     requirements = _parse_requirements(input_file, runtime)
+    _preview_requirements(input_file, runtime, requirements, runtime.config.default_provider, save)
+
+
+def _preview_requirements(
+    input_file: Path,
+    runtime: WorkspaceRuntime,
+    requirements: list[Requirement],
+    provider_name: str,
+    save: bool,
+) -> None:
+    if any(item.depends_on for item in requirements) and (note := dependency_preview_note(provider_name)):
+        typer.echo(note, err=True)
     output = [item.model_dump() for item in requirements]
     _echo_json(output)
     if save:
@@ -240,15 +252,12 @@ async def _create(
     runtime = load_workspace(workspace)
     config = runtime.config
     requirements = _parse_requirements(input_file, runtime)
+    selected_provider = provider_name or config.default_provider
 
     if dry_run or (config.defaults.dry_run and not execute):
-        output = [item.model_dump() for item in requirements]
-        _echo_json(output)
-        if save:
-            _save_output(runtime.path, input_file, "preview.json", output)
+        _preview_requirements(input_file, runtime, requirements, selected_provider, save)
         return
 
-    selected_provider = provider_name or config.default_provider
     provider_config = config.providers.get(selected_provider, {})
     provider = build_provider(selected_provider, provider_config, runtime.env)
     if any(item.depends_on for item in requirements) and not provider.supports_dependencies:

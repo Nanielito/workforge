@@ -2,8 +2,10 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
+from workforge.providers.base import DependencyError
 from workforge.providers.trello import (
     TrelloProvider,
     _build_description,
@@ -12,6 +14,62 @@ from workforge.providers.trello import (
     _find_task,
     _task_statuses_from_checklists,
 )
+
+
+def test_dependency_retry_preserves_checklists_and_attachments() -> None:
+    blocked_url = "https://trello.com/c/blocked"
+    prerequisite_url = "https://trello.com/c/prerequisite"
+    checklists = [{"name": "Tasks", "checkItems": [{"name": "Review", "state": "complete"}]}]
+    attachments = [{"url": "https://example.com/document"}]
+    writes = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "GET":
+            if path == "/1/cards/blocked/checklists":
+                return httpx.Response(200, json=checklists)
+            if path == "/1/cards/prerequisite/attachments":
+                return httpx.Response(200, json=attachments)
+            raise AssertionError(path)
+        assert request.method == "POST"
+        body = {"url": request.url.params["url"]} if path.endswith("/attachments") else json.loads(request.content)
+        writes.append((path, body))
+        if path == "/1/cards/blocked/checklists":
+            checklists.append({"id": "deps", **body, "checkItems": []})
+            return httpx.Response(200, json=checklists[-1])
+        if path == "/1/checklists/deps/checkItems":
+            checklists[-1]["checkItems"].append(body)
+            return httpx.Response(200, json=body)
+        assert path == "/1/cards/prerequisite/attachments"
+        if len(writes) == 3:
+            return httpx.Response(403, json={"message": "secret-token"})
+        attachments.append(body)
+        return httpx.Response(200, json=body)
+
+    provider = TrelloProvider(
+        {"list_id": "list"},
+        {"TRELLO_API_KEY": "key", "TRELLO_API_TOKEN": "secret-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    blocked = CreatedItem(provider="trello", id="blocked", title="Blocked", url=blocked_url)
+    prerequisite = CreatedItem(provider="trello", id="prerequisite", title="API", url=prerequisite_url)
+    with pytest.raises(DependencyError, match=r"backlink attachment \(HTTP 403\)") as error:
+        asyncio.run(provider.add_dependency(blocked, prerequisite))
+    assert "secret-token" not in str(error.value)
+    asyncio.run(provider.add_dependency(blocked, prerequisite))
+    asyncio.run(provider.add_dependency(blocked, prerequisite))
+
+    assert writes == [
+        ("/1/cards/blocked/checklists", {"name": "Dependencies"}),
+        ("/1/checklists/deps/checkItems", {"name": prerequisite_url}),
+        ("/1/cards/prerequisite/attachments", {"url": blocked_url}),
+        ("/1/cards/prerequisite/attachments", {"url": blocked_url}),
+    ]
+    assert attachments == [{"url": "https://example.com/document"}, {"url": blocked_url}]
+    assert checklists[0] == {"name": "Tasks", "checkItems": [{"name": "Review", "state": "complete"}]}
+    assert [task.title for task in _task_statuses_from_checklists(checklists)] == ["Review"]
+    with pytest.raises(ValueError, match="Task not found"):
+        _find_task(checklists, prerequisite_url)
 
 
 def test_build_description_excludes_internal_metadata() -> None:

@@ -10,6 +10,7 @@ class DependencyError(RuntimeError):
 class PlanningProvider(ABC):
     name: str
     supports_dependencies = False
+    dependency_preview_note: str | None = None
 
     @abstractmethod
     async def check(self) -> ProviderCheck:

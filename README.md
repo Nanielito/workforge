@@ -413,8 +413,10 @@ Projects and Link Issues permissions. For customized Jira link types, set
 `is blocked by`) under `providers.jira`. Use the exact name and the label
 that appears on the blocked issue.
 
-Trello currently rejects dependency creation before writing cards. Its planned
-representation uses linked cards and a separate dependency checklist.
+Trello adds a link to each prerequisite card in a reserved `Dependencies`
+checklist and attaches a backlink to the prerequisite card. These links do
+not enforce a block or automatically update checklist completion. Both preview
+commands describe this behavior on stderr when targeting Trello.
 
 ## Output Files
 

@@ -3,11 +3,19 @@ from typing import Any
 import httpx
 
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
-from workforge.providers.base import PlanningProvider
+from workforge.providers.base import DependencyError, PlanningProvider
+
+
+_DEPENDENCIES = "Dependencies"
 
 
 class TrelloProvider(PlanningProvider):
     name = "trello"
+    supports_dependencies = True
+    dependency_preview_note = (
+        "Trello represents dependencies with a Dependencies checklist and card backlinks. "
+        "These links do not enforce a block."
+    )
 
     def __init__(
         self,
@@ -63,6 +71,48 @@ class TrelloProvider(PlanningProvider):
             url=card.get("shortUrl") or card.get("url"),
             title=requirement.title,
         )
+
+    async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
+        check = await self.check()
+        if not check.ok:
+            raise DependencyError(check.message)
+        if any(ref.provider != self.name for ref in (item, prerequisite)):
+            raise DependencyError("Trello dependencies require two Trello cards.")
+
+        step = "read card URLs"
+        try:
+            async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+                urls = []
+                for ref in (item, prerequisite):
+                    url = ref.url
+                    if not url:
+                        card = await self._get_card(client, ref.id)
+                        url = card.get("shortUrl") or card.get("url")
+                    if not url:
+                        raise DependencyError("Trello requires card URLs for dependency checklist items and backlinks.")
+                    urls.append(url)
+                blocked_url, prerequisite_url = urls
+
+                step = "add the Dependencies checklist item"
+                checklists = await self._get_card_checklists(client, item.id)
+                matching = [checklist for checklist in checklists if checklist.get("name") == _DEPENDENCIES]
+                if len(matching) > 1:
+                    raise DependencyError("Trello found multiple Dependencies checklists on the blocked card.")
+                checklist = matching[0] if matching else await self._create_checklist(client, item.id, _DEPENDENCIES)
+                if not any(entry.get("name") == prerequisite_url for entry in checklist.get("checkItems", [])):
+                    await self._create_check_item(client, checklist["id"], prerequisite_url)
+
+                step = "add the dependency backlink attachment"
+                path = f"/cards/{prerequisite.id}/attachments"
+                response = await client.get(path, params=self._auth_params())
+                response.raise_for_status()
+                if not any(attachment.get("url") == blocked_url for attachment in response.json()):
+                    response = await client.post(path, params={**self._auth_params(), "url": blocked_url})
+                    response.raise_for_status()
+        except httpx.HTTPStatusError as error:
+            raise DependencyError(f"Trello could not {step} (HTTP {error.response.status_code}).") from None
+        except (httpx.RequestError, ValueError, KeyError, TypeError, AttributeError):
+            raise DependencyError(f"Trello could not {step}. Check network access and card permissions.") from None
 
     async def get_item_status(self, item: CreatedItem) -> ItemStatus:
         check = await self.check()
@@ -262,11 +312,13 @@ class TrelloProvider(PlanningProvider):
 
         return None
 
-    async def _create_checklist(self, client: httpx.AsyncClient, card_id: str) -> dict[str, Any]:
+    async def _create_checklist(
+        self, client: httpx.AsyncClient, card_id: str, name: str = "Tasks",
+    ) -> dict[str, Any]:
         response = await client.post(
             f"/cards/{card_id}/checklists",
             params=self._auth_params(),
-            json={"name": "Tasks"},
+            json={"name": name},
         )
         response.raise_for_status()
         return response.json()
@@ -413,6 +465,7 @@ def _task_statuses_from_checklists(checklists: list[dict[str, Any]]) -> list[Tas
             done=check_item.get("state") == "complete",
         )
         for checklist in checklists
+        if checklist.get("name") != _DEPENDENCIES
         for check_item in checklist.get("checkItems", [])
     ]
 
@@ -435,6 +488,7 @@ def _find_task(checklists: list[dict[str, Any]], task_ref: str) -> dict[str, Any
     tasks = [
         check_item
         for checklist in checklists
+        if checklist.get("name") != _DEPENDENCIES
         for check_item in checklist.get("checkItems", [])
     ]
 
