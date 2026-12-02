@@ -6,7 +6,7 @@ import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
 from workforge.providers.base import DependencyError
-from workforge.providers.github import GitHubProvider, _sync_tasks_in_issue_body
+from workforge.providers.github import GitHubProvider, _build_issue_body, _sync_tasks_in_issue_body
 from workforge.providers.registry import build_provider
 
 
@@ -145,6 +145,18 @@ def test_sync_tasks_preserves_completion_and_unmanaged_body() -> None:
     assert updated == "Keep this.\n\n## Tasks\n\n- [x] Existing\n- [ ] Added\n\n## Notes\n\nAlso keep this.\n"
 
 
+def test_task_ids_preserve_state_through_adoption_rename_and_reorder() -> None:
+    legacy = _build_issue_body(Requirement(title="Item", tasks=[WorkTask(title="Existing", done=True)]))
+    adopted = _sync_tasks_in_issue_body(
+        legacy, Requirement(title="Item", tasks=[WorkTask(id="keep", title="Existing")]),
+    )
+    updated = _sync_tasks_in_issue_body(
+        adopted,
+        Requirement(title="Item", tasks=[WorkTask(id="new", title="Renamed"), WorkTask(id="keep", title="Renamed")]),
+    )
+    assert updated.endswith("- [ ] [id: new] Renamed\n- [x] [id: keep] Renamed")
+
+
 def test_milestone_must_be_configured() -> None:
     provider = GitHubProvider({}, {})
 
@@ -270,9 +282,10 @@ def test_get_item_status_reads_issue_and_managed_tasks() -> None:
     ]
 
 
-def test_complete_task_updates_only_the_selected_managed_checkbox() -> None:
-    original_body = "- [ ] Unrelated\n\n## Tasks\n\n- [ ] Build view\n- [ ] Add tests\n"
-    updated_body = "- [ ] Unrelated\n\n## Tasks\n\n- [x] Build view\n- [ ] Add tests\n"
+@pytest.mark.parametrize(("prefix", "task_ref"), [("", "task-1"), ("[id: view] ", "view")])
+def test_complete_task_updates_only_the_selected_managed_checkbox(prefix, task_ref) -> None:
+    original_body = f"- [ ] Unrelated\n\n## Tasks\n\n- [ ] {prefix}Build view\n- [ ] Add tests\n"
+    updated_body = f"- [ ] Unrelated\n\n## Tasks\n\n- [x] {prefix}Build view\n- [ ] Add tests\n"
 
     def respond(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/repos/owner/workforge/issues/12"
@@ -301,11 +314,12 @@ def test_complete_task_updates_only_the_selected_managed_checkbox() -> None:
     status = asyncio.run(
         provider.complete_task(
             CreatedItem(provider="github", id="12", title="Add status view"),
-            "task-1",
+            task_ref,
         )
     )
 
     assert [task.done for task in status.tasks] == [True, False]
+    assert (status.tasks[0].id, status.tasks[0].title) == (task_ref, "Build view")
 
 
 def test_move_item_updates_project_status_from_configured_alias() -> None:

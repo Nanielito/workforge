@@ -3,6 +3,7 @@ from typing import Any
 
 import httpx
 
+from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
 from workforge.providers.base import DependencyError, PlanningProvider
 
@@ -565,13 +566,17 @@ class GitHubProvider(PlanningProvider):
 def _build_issue_body(requirement: Requirement) -> str:
     parts = [requirement.description] if requirement.description else []
     if requirement.tasks:
-        tasks = "\n".join(f"- [{'x' if task.done else ' '}] {task.title}" for task in requirement.tasks)
+        tasks = "\n".join(f"- [{'x' if task.done else ' '}] {task_text(task)}" for task in requirement.tasks)
         parts.append(f"## Tasks\n\n{tasks}")
     return "\n\n".join(parts)
 
 
 def _task_statuses_from_issue_body(body: str) -> list[TaskStatus]:
-    return [TaskStatus(id=task_id, title=title, done=done) for task_id, title, done, _ in _task_entries(body)]
+    return [
+        TaskStatus(id=logical_id or task_id, title=title, done=done)
+        for task_id, text, done, _ in _task_entries(body)
+        for logical_id, title in [split_task_title(text)]
+    ]
 
 
 def _task_entries(body: str) -> list[tuple[str, str, bool, int]]:
@@ -597,11 +602,15 @@ def _task_entries(body: str) -> list[tuple[str, str, bool, int]]:
 
 def _complete_task_in_issue_body(body: str, task_ref: str) -> str:
     tasks = _task_entries(body)
-    exact_matches = [task for task in tasks if task[0] == task_ref or task[1].casefold() == task_ref.casefold()]
+    logical = [task for task in tasks if split_task_title(task[1])[0] == task_ref]
+    exact_matches = logical or [
+        task for task in tasks
+        if task[0] == task_ref or split_task_title(task[1])[1].casefold() == task_ref.casefold()
+    ]
     if len(exact_matches) > 1:
         raise ValueError(f"Multiple tasks matched exactly: {task_ref}")
 
-    matches = exact_matches or [task for task in tasks if task_ref.casefold() in task[1].casefold()]
+    matches = exact_matches or [task for task in tasks if task_ref.casefold() in split_task_title(task[1])[1].casefold()]
     if len(matches) > 1:
         raise ValueError(f"Multiple tasks matched '{task_ref}': {', '.join(task[1] for task in matches)}")
     if not matches:
@@ -621,15 +630,11 @@ def _sync_tasks_in_issue_body(body: str, requirement: Requirement) -> str:
     start = next((index for index, line in enumerate(lines) if line.strip() == "## Tasks"), None)
     after_start = (start if start is not None else -1) + 1
     end = next((index for index in range(after_start, len(lines)) if lines[index].startswith("## ")), len(lines))
-    completed: dict[str, list[bool]] = {}
-    for _, title, done, _ in _task_entries(body):
-        completed.setdefault(title.casefold(), []).append(done)
-
-    task_lines = []
-    for task in requirement.tasks:
-        states = completed.get(task.title.casefold(), [])
-        done = states.pop(0) if states else task.done
-        task_lines.append(f"- [{'x' if done else ' '}] {task.title}")
+    completed = task_completion(requirement.tasks, [(text, done) for _, text, done, _ in _task_entries(body)])
+    task_lines = [
+        f"- [{'x' if done else ' '}] {task_text(task)}"
+        for task, done in zip(requirement.tasks, completed)
+    ]
     section = ["## Tasks", "", *task_lines, *([""] if end < len(lines) else [])] if task_lines else []
 
     if start is None:

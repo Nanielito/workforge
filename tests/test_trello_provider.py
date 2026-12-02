@@ -174,13 +174,15 @@ def test_card_matches_member() -> None:
     assert _card_matches_member({}, None) is True
 
 
-def test_update_requirement_tasks_replaces_managed_checklist_and_preserves_completion() -> None:
+@pytest.mark.parametrize("stable", [False, True])
+def test_update_requirement_tasks_replaces_managed_checklist_and_preserves_completion(stable) -> None:
+    target_index = 1 if stable else 0
     checklists = [
         {
             "id": "tasks-old",
             "name": "Tasks",
             "checkItems": [
-                {"id": "task-old", "name": "Existing", "state": "complete"},
+                {"id": "task-old", "name": "[id: keep] Existing" if stable else "Existing", "state": "complete"},
                 {"id": "task-removed", "name": "Removed", "state": "incomplete"},
             ],
         },
@@ -205,9 +207,9 @@ def test_update_requirement_tasks_replaces_managed_checklist_and_preserves_compl
             task = {"id": f"new-{len(created)}", "name": name, "state": "incomplete"}
             created.append(task)
             return httpx.Response(200, json=task)
-        assert request.url.path == "/1/cards/card-1/checkItem/new-0"
-        created[0]["state"] = "complete"
-        return httpx.Response(200, json=created[0])
+        assert request.url.path == f"/1/cards/card-1/checkItem/new-{target_index}"
+        created[target_index]["state"] = "complete"
+        return httpx.Response(200, json=created[target_index])
 
     provider = TrelloProvider(
         {"list_id": "list-1"},
@@ -218,11 +220,22 @@ def test_update_requirement_tasks_replaces_managed_checklist_and_preserves_compl
     status = asyncio.run(
         provider.update_requirement_tasks(
             CreatedItem(provider="trello", id="card-1", title="Item"),
-            Requirement(title="Item", tasks=[WorkTask(title="Existing"), WorkTask(title="Added")]),
+            Requirement(title="Item", tasks=(
+                [WorkTask(id="other", title="Renamed"), WorkTask(id="keep", title="Renamed")]
+                if stable else [WorkTask(title="Existing"), WorkTask(title="Added")]
+            )),
         )
     )
 
-    assert [(task.title, task.done) for task in status.tasks] == [("Existing", True), ("Added", False)]
+    if stable:
+        assert [(task.id, task.title, task.done) for task in status.tasks] == [
+            ("other", "Renamed", False), ("keep", "Renamed", True),
+        ]
+        checklists = [{"name": "Tasks", "checkItems": created}]
+        assert _find_task(checklists, "keep")["id"] == "new-1"
+        assert _find_task(checklists, "new-1")["name"] == "[id: keep] Renamed"
+    else:
+        assert [(task.title, task.done) for task in status.tasks] == [("Existing", True), ("Added", False)]
 
 
 def test_discover_items_filters_member_list_and_label() -> None:

@@ -393,6 +393,17 @@ Shopify asked us to explain what customer data is collected and why.
 
 Each `##` section becomes one provider-neutral requirement.
 
+Give a task a stable ID with `- [id: review-privacy] Review the privacy notice`.
+IDs are case-sensitive, unique per requirement, and use letters, digits,
+hyphens, or underscores (starting with a letter or digit). Keep the ID when
+changing the title or task order. The provider checklist stores the ID prefix,
+and WorkForge shows the clean title and ID separately in status. Use
+`complete-task --task review-privacy` to select the task by ID.
+
+To adopt IDs on existing tasks, add each ID while keeping its title unchanged
+and run `update` before renaming. Completion transfers when the old and new
+titles match uniquely. Tasks without IDs keep title-based synchronization.
+
 Use `ID: api` on a prerequisite and `Depends_on: api` on the requirement it
 blocks. Separate multiple IDs with commas. IDs are case-sensitive and resolve
 within the same Markdown file, including references to later sections.

@@ -6,7 +6,7 @@ import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
 from workforge.providers.base import DependencyError
-from workforge.providers.jira import JiraProvider, _find_adf_task, _sync_adf_tasks, _task_statuses_from_adf
+from workforge.providers.jira import JiraProvider, _adf_document, _find_adf_task, _sync_adf_tasks, _task_statuses_from_adf
 from workforge.providers.registry import build_provider
 
 
@@ -164,6 +164,19 @@ def test_sync_adf_tasks_preserves_completion_and_unmanaged_content() -> None:
         {"id": "workforge-task-1", "title": "Existing", "done": True},
         {"id": "workforge-task-2", "title": "Added", "done": False},
     ]
+
+
+def test_task_ids_survive_adf_reorder_with_duplicate_titles() -> None:
+    description = _adf_document(Requirement(title="Item", tasks=[
+        WorkTask(id="first", title="Original", done=True), WorkTask(id="second", title="Second"),
+    ]))
+    updated = _sync_adf_tasks(description, Requirement(title="Item", tasks=[
+        WorkTask(id="second", title="Renamed"), WorkTask(id="first", title="Renamed"),
+    ]))
+    assert [(task.id, task.title, task.done) for task in _task_statuses_from_adf(updated)] == [
+        ("second", "Renamed", False), ("first", "Renamed", True),
+    ]
+    assert _find_adf_task(updated, "first")["attrs"]["state"] == "DONE"
 
 
 def test_create_requirement_creates_issue_with_adf_and_mappings() -> None:
