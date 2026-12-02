@@ -1,3 +1,29 @@
+## [2.6.0] - 2026-12-02
+
+### 🚀 Features
+
+- *(parser)* Support repeatable technical references
+- *(cli)* Show technical references in agent context
+- *(cli)* Record and display documentation impacts
+- *(parser)* Validate item dependencies in previews
+- *(cli)* Orchestrate item dependency synchronization
+- *(github)* Synchronize issue dependencies
+- *(jira)* Synchronize blocked-by issue links
+- *(trello)* Represent card dependencies
+
+### 🐛 Bug Fixes
+
+- *(deps)* Require patched TLS dependencies
+- *(trello)* Preserve manual dependency checklists
+
+### 📚 Documentation
+
+- Establish bilingual technical baseline
+- Clarify technical context and impact retention
+
+### 🧪 Testing
+
+- *(cli)* Cover technical context with a mocked provider
 ## [2.5.0] - 2026-08-25
 
 ### 🚀 Features
@@ -7,11 +33,11 @@
 ### 📚 Documentation
 
 - Clarify WorkForge installation modes
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 2.5.0
 ## [2.4.1] - 2026-08-21
-
-### 💼 Other
-
-- Publish releases to PyPI
 
 ### 📚 Documentation
 
@@ -23,6 +49,10 @@
 - *(github pages)* Create theme configuration file
 - Updates documentation
 - Release 2.4.1
+
+### 💼 Other
+
+- Publish releases to PyPI
 ## [2.4.0] - 2026-08-21
 
 ### 🚀 Features
@@ -92,16 +122,16 @@
 
 - Harden GitHub provider failures
 
-### 🚜 Refactor
-
-- Store provider output as items
-- Use provider-neutral item terminology
-
 ### 📚 Documentation
 
 - Document GitHub Projects provider
 - Add GitHub Projects example workspace
 - Add v2 migration guide
+
+### 🚜 Refactor
+
+- Store provider output as items
+- Use provider-neutral item terminology
 
 ### ⚙️ Miscellaneous Tasks
 
