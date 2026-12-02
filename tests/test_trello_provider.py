@@ -19,18 +19,33 @@ from workforge.providers.trello import (
 def test_dependency_retry_preserves_checklists_and_attachments() -> None:
     blocked_url = "https://trello.com/c/blocked"
     prerequisite_url = "https://trello.com/c/prerequisite"
-    checklists = [{"name": "Tasks", "checkItems": [{"name": "Review", "state": "complete"}]}]
+    managed_link = f"[WorkForge prerequisite]({prerequisite_url})"
+    manual_checklist = {
+        "name": "Dependencies",
+        "checkItems": [
+            {"id": "manual", "name": "Review", "state": "incomplete"},
+            {"id": "legacy", "name": prerequisite_url, "state": "incomplete"},
+        ],
+    }
+    checklists = [manual_checklist]
     attachments = [{"url": "https://example.com/document"}]
     writes = []
 
     def respond(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if request.method == "GET":
+            if path == "/1/cards/blocked":
+                return httpx.Response(200, json={"id": "blocked", "name": "Blocked"})
             if path == "/1/cards/blocked/checklists":
                 return httpx.Response(200, json=checklists)
             if path == "/1/cards/prerequisite/attachments":
                 return httpx.Response(200, json=attachments)
             raise AssertionError(path)
+        if request.method == "PUT":
+            assert path == "/1/cards/blocked/checkItem/manual"
+            assert json.loads(request.content) == {"state": "complete"}
+            manual_checklist["checkItems"][0]["state"] = "complete"
+            return httpx.Response(200, json={})
         assert request.method == "POST"
         body = {"url": request.url.params["url"]} if path.endswith("/attachments") else json.loads(request.content)
         writes.append((path, body))
@@ -60,16 +75,23 @@ def test_dependency_retry_preserves_checklists_and_attachments() -> None:
     asyncio.run(provider.add_dependency(blocked, prerequisite))
 
     assert writes == [
-        ("/1/cards/blocked/checklists", {"name": "Dependencies"}),
-        ("/1/checklists/deps/checkItems", {"name": prerequisite_url}),
+        ("/1/cards/blocked/checklists", {"name": "Dependencies (WorkForge)"}),
+        ("/1/checklists/deps/checkItems", {"name": managed_link}),
         ("/1/cards/prerequisite/attachments", {"url": blocked_url}),
         ("/1/cards/prerequisite/attachments", {"url": blocked_url}),
     ]
     assert attachments == [{"url": "https://example.com/document"}, {"url": blocked_url}]
-    assert checklists[0] == {"name": "Tasks", "checkItems": [{"name": "Review", "state": "complete"}]}
-    assert [task.title for task in _task_statuses_from_checklists(checklists)] == ["Review"]
+    assert checklists[0]["checkItems"] == [
+        {"id": "manual", "name": "Review", "state": "incomplete"},
+        {"id": "legacy", "name": prerequisite_url, "state": "incomplete"},
+    ]
+    checklists[1]["checkItems"].append({"id": "extra", "name": "Manual in managed checklist"})
+    status = asyncio.run(provider.get_item_status(blocked))
+    assert [task.id for task in status.tasks] == ["manual", "legacy", "extra"]
+    completed = asyncio.run(provider.complete_task(blocked, "Review"))
+    assert [task.done for task in completed.tasks] == [True, False, False]
     with pytest.raises(ValueError, match="Task not found"):
-        _find_task(checklists, prerequisite_url)
+        _find_task(checklists, managed_link)
 
 
 def test_build_description_excludes_internal_metadata() -> None:

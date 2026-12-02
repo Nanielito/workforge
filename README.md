@@ -413,9 +413,12 @@ Projects and Link Issues permissions. For customized Jira link types, set
 `is blocked by`) under `providers.jira`. Use the exact name and the label
 that appears on the blocked issue.
 
-Trello adds a link to each prerequisite card in a reserved `Dependencies`
-checklist and attaches a backlink to the prerequisite card. These links do
-not enforce a block or automatically update checklist completion. Both preview
+Trello adds a marked link to each prerequisite card in a dedicated
+`Dependencies (WorkForge)` checklist and attaches a backlink to the
+prerequisite card. Manual entries remain available in `status` and
+`complete-task`, including entries in checklists named `Dependencies`.
+Older unmarked links are left in place and treated as ordinary entries.
+Dependency links do not enforce a block or update completion automatically. Both preview
 commands describe this behavior on stderr when targeting Trello.
 
 ## Output Files
