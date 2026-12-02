@@ -9,7 +9,7 @@ from workforge.models import CreatedItem
 from workforge.providers.base import DependencyError
 
 
-def test_dependency_preview_and_create_guard(tmp_path: Path) -> None:
+def test_trello_dependency_preview_keeps_json_provider_neutral(tmp_path: Path) -> None:
     (tmp_path / "workforge.yaml").write_text("name: dependencies\n")
     source = tmp_path / "requirements.md"
     source.write_text("## Frontend\nDepends_on: api\n## API\nID: api\n")
@@ -18,13 +18,18 @@ def test_dependency_preview_and_create_guard(tmp_path: Path) -> None:
 
     preview = runner.invoke(app, ["preview", *args, "--save"])
     assert preview.exit_code == 0, preview.output
+    assert "do not enforce a block" in preview.stderr
     saved = json.loads((tmp_path / "output/requirements/preview.json").read_text())
     assert saved[0]["depends_on"] == ["api"]
     assert saved[1]["requirement_id"] == "api"
 
-    create = runner.invoke(app, ["create", *args, "--execute"])
-    assert create.exit_code == 2
-    assert "does not support dependency synchronization" in create.output
+    create = runner.invoke(app, ["create", *args, "--dry-run", "--provider", "trello"])
+    assert create.exit_code == 0, create.output
+    assert "card backlinks" in create.stderr
+    assert json.loads(create.stdout) == saved
+    github = runner.invoke(app, ["create", *args, "--dry-run", "--provider", "github"])
+    assert github.exit_code == 0
+    assert not github.stderr
 
 
 @pytest.mark.parametrize("link_error", [None, RuntimeError("sensitive provider response"), DependencyError("Check Issues write access.")])
