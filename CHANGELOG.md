@@ -1,3 +1,17 @@
+## [3.0.0] - 2026-12-02
+
+### 🚀 Features
+
+- *(tasks)* Preserve task identity across renames
+- *(cli)* Bundle an offline workflow guide
+
+### 🐛 Bug Fixes
+
+- *(cli)* Include bundled workflow guide
+
+### 📚 Documentation
+
+- Document migration from v2 to v3
 ## [2.6.0] - 2026-12-02
 
 ### 🚀 Features
@@ -24,6 +38,10 @@
 ### 🧪 Testing
 
 - *(cli)* Cover technical context with a mocked provider
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 2.6.0
 ## [2.5.0] - 2026-08-25
 
 ### 🚀 Features
