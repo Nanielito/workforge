@@ -42,8 +42,8 @@ class TrelloProvider(PlanningProvider):
             return ProviderCheck(provider=self.name, ok=False, message="Invalid providers.trello.list_id.")
 
         try:
-            async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
-                response = await client.get(f"/lists/{self.list_id}", params={**self._auth_params(), "fields": "closed"})
+            async with self._client() as client:
+                response = await client.get(f"/lists/{self.list_id}", params={"fields": "closed"})
                 response.raise_for_status()
                 closed = response.json()["closed"]
         except httpx.HTTPStatusError as error:
@@ -76,7 +76,7 @@ class TrelloProvider(PlanningProvider):
         if error := self._configuration_error():
             raise RuntimeError(error)
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             card = await self._create_card(client, requirement)
             if requirement.tasks:
                 checklist = await self._create_checklist(client, card["id"])
@@ -98,7 +98,7 @@ class TrelloProvider(PlanningProvider):
 
         step = "read card URLs"
         try:
-            async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+            async with self._client() as client:
                 urls = []
                 for ref in (item, prerequisite):
                     url = ref.url
@@ -122,10 +122,10 @@ class TrelloProvider(PlanningProvider):
 
                 step = "add the dependency backlink attachment"
                 path = f"/cards/{prerequisite.id}/attachments"
-                response = await client.get(path, params=self._auth_params())
+                response = await client.get(path)
                 response.raise_for_status()
                 if not any(attachment.get("url") == blocked_url for attachment in response.json()):
-                    response = await client.post(path, params={**self._auth_params(), "url": blocked_url})
+                    response = await client.post(path, params={"url": blocked_url})
                     response.raise_for_status()
         except httpx.HTTPStatusError as error:
             raise DependencyError(f"Trello could not {step} (HTTP {error.response.status_code}).") from None
@@ -136,7 +136,7 @@ class TrelloProvider(PlanningProvider):
         if error := self._configuration_error():
             raise RuntimeError(error)
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             card = await self._get_card(client, item.id)
             checklists = await self._get_card_checklists(client, item.id)
 
@@ -155,7 +155,7 @@ class TrelloProvider(PlanningProvider):
         if error := self._configuration_error():
             raise RuntimeError(error)
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             card = await self._get_card(client, item.id)
             checklists = await self._get_card_checklists(client, item.id)
             managed = [checklist for checklist in checklists if checklist.get("name") == "Tasks"]
@@ -189,7 +189,7 @@ class TrelloProvider(PlanningProvider):
         if error := self._configuration_error():
             raise RuntimeError(error)
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             card = await self._get_card(client, item.id)
             checklists = await self._get_card_checklists(client, item.id)
             task = _find_task(checklists, task_ref)
@@ -209,7 +209,7 @@ class TrelloProvider(PlanningProvider):
         if error := self._configuration_error():
             raise RuntimeError(error)
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             await self._comment_card(client, item.id, text)
 
         return await self.get_item_status(item)
@@ -220,7 +220,7 @@ class TrelloProvider(PlanningProvider):
 
         list_id = self._configured_list_id(status_ref) or status_ref
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             await self._move_card(client, item.id, list_id)
 
         return await self.get_item_status(item)
@@ -229,12 +229,12 @@ class TrelloProvider(PlanningProvider):
         if error := self._configuration_error():
             raise RuntimeError(error)
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             board_id = await self._get_board_id_for_list(client, self.list_id)
             member_id = await self._resolve_member_id(client, board_id, assignee_ref)
             response = await client.post(
                 f"/cards/{item.id}/idMembers",
-                params={**self._auth_params(), "value": member_id},
+                params={"value": member_id},
             )
             response.raise_for_status()
 
@@ -249,7 +249,7 @@ class TrelloProvider(PlanningProvider):
         if error := self._configuration_error():
             raise RuntimeError(error)
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+        async with self._client() as client:
             board_id = await self._get_board_id_for_list(client, self.list_id)
             label_id = await self._resolve_label_id(client, board_id, label_ref) if label_ref else None
             member_id = await self._resolve_member_id(client, board_id, assignee_ref) if assignee_ref else None
@@ -275,15 +275,20 @@ class TrelloProvider(PlanningProvider):
             for card in discovered_cards
         ]
 
-    def _auth_params(self) -> dict[str, str]:
-        return {"key": self.api_key, "token": self.api_token}
+    def _client(self) -> httpx.AsyncClient:
+        authorization = f'OAuth oauth_consumer_key="{self.api_key}", oauth_token="{self.api_token}"'
+        return httpx.AsyncClient(
+            base_url=self.base_url,
+            timeout=20,
+            transport=self.transport,
+            headers={"Authorization": authorization},
+        )
 
     async def _create_card(self, client: httpx.AsyncClient, requirement: Requirement) -> dict[str, Any]:
         description = _build_description(requirement)
         label_ids = self._label_ids_for(requirement.labels)
         response = await client.post(
             "/cards",
-            params=self._auth_params(),
             json={
                 "idList": self.list_id,
                 "name": requirement.title,
@@ -329,7 +334,6 @@ class TrelloProvider(PlanningProvider):
     ) -> dict[str, Any]:
         response = await client.post(
             f"/cards/{card_id}/checklists",
-            params=self._auth_params(),
             json={"name": name},
         )
         response.raise_for_status()
@@ -338,20 +342,19 @@ class TrelloProvider(PlanningProvider):
     async def _create_check_item(self, client: httpx.AsyncClient, checklist_id: str, name: str) -> dict[str, Any]:
         response = await client.post(
             f"/checklists/{checklist_id}/checkItems",
-            params=self._auth_params(),
             json={"name": name},
         )
         response.raise_for_status()
         return response.json()
 
     async def _delete_checklist(self, client: httpx.AsyncClient, checklist_id: str) -> None:
-        response = await client.delete(f"/checklists/{checklist_id}", params=self._auth_params())
+        response = await client.delete(f"/checklists/{checklist_id}")
         response.raise_for_status()
 
     async def _get_card(self, client: httpx.AsyncClient, card_id: str) -> dict[str, Any]:
         response = await client.get(
             f"/cards/{card_id}",
-            params={**self._auth_params(), "fields": "id,name,closed,shortUrl,url"},
+            params={"fields": "id,name,closed,shortUrl,url"},
         )
         response.raise_for_status()
         return response.json()
@@ -359,7 +362,7 @@ class TrelloProvider(PlanningProvider):
     async def _get_card_checklists(self, client: httpx.AsyncClient, card_id: str) -> list[dict[str, Any]]:
         response = await client.get(
             f"/cards/{card_id}/checklists",
-            params={**self._auth_params(), "checkItems": "all"},
+            params={"checkItems": "all"},
         )
         response.raise_for_status()
         return response.json()
@@ -367,7 +370,7 @@ class TrelloProvider(PlanningProvider):
     async def _get_board_id_for_list(self, client: httpx.AsyncClient, list_id: str) -> str:
         response = await client.get(
             f"/lists/{list_id}",
-            params={**self._auth_params(), "fields": "idBoard"},
+            params={"fields": "idBoard"},
         )
         response.raise_for_status()
         return response.json()["idBoard"]
@@ -375,7 +378,7 @@ class TrelloProvider(PlanningProvider):
     async def _get_board_cards(self, client: httpx.AsyncClient, board_id: str) -> list[dict[str, Any]]:
         response = await client.get(
             f"/boards/{board_id}/cards",
-            params={**self._auth_params(), "fields": "id,name,closed,shortUrl,url,idLabels,labels,idMembers,idList"},
+            params={"fields": "id,name,closed,shortUrl,url,idLabels,labels,idMembers,idList"},
         )
         response.raise_for_status()
         return response.json()
@@ -384,14 +387,14 @@ class TrelloProvider(PlanningProvider):
         if member_ref.casefold() == "@me":
             response = await client.get(
                 "/members/me",
-                params={**self._auth_params(), "fields": "id"},
+                params={"fields": "id"},
             )
             response.raise_for_status()
             return response.json()["id"]
 
         response = await client.get(
             f"/boards/{board_id}/members",
-            params={**self._auth_params(), "fields": "id,username,fullName"},
+            params={"fields": "id,username,fullName"},
         )
         response.raise_for_status()
         expected = member_ref.removeprefix("@").casefold()
@@ -411,7 +414,7 @@ class TrelloProvider(PlanningProvider):
     async def _get_board_labels(self, client: httpx.AsyncClient, board_id: str) -> list[dict[str, Any]]:
         response = await client.get(
             f"/boards/{board_id}/labels",
-            params={**self._auth_params(), "fields": "id,name,color"},
+            params={"fields": "id,name,color"},
         )
         response.raise_for_status()
         return response.json()
@@ -444,7 +447,6 @@ class TrelloProvider(PlanningProvider):
     ) -> dict[str, Any]:
         response = await client.put(
             f"/cards/{card_id}/checkItem/{check_item_id}",
-            params=self._auth_params(),
             json={"state": state},
         )
         response.raise_for_status()
@@ -453,7 +455,6 @@ class TrelloProvider(PlanningProvider):
     async def _comment_card(self, client: httpx.AsyncClient, card_id: str, text: str) -> dict[str, Any]:
         response = await client.post(
             f"/cards/{card_id}/actions/comments",
-            params=self._auth_params(),
             json={"text": text},
         )
         response.raise_for_status()
@@ -462,7 +463,6 @@ class TrelloProvider(PlanningProvider):
     async def _move_card(self, client: httpx.AsyncClient, card_id: str, list_id: str) -> dict[str, Any]:
         response = await client.put(
             f"/cards/{card_id}",
-            params=self._auth_params(),
             json={"idList": list_id},
         )
         response.raise_for_status()
