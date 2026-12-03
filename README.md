@@ -135,7 +135,8 @@ the agent can open the provider setup guide.
 
 Ask your agent to set up WorkForge for the project and name your provider. In
 Codex, you can invoke `$setup-workforge` explicitly. The skill checks for a
-compatible CLI when you invoke it.
+compatible CLI when you invoke it. Installing the CLI requires Python 3.11 or
+newer.
 
 ### Set up from the terminal
 
