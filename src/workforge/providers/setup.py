@@ -5,6 +5,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, strict=True)]
 
+SETUP_CREDENTIALS = {
+    "github": ("GITHUB_TOKEN",),
+    "jira": ("JIRA_EMAIL", "JIRA_API_TOKEN"),
+    "trello": ("TRELLO_API_KEY", "TRELLO_API_TOKEN"),
+}
+
 
 class SetupSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
