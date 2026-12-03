@@ -76,7 +76,6 @@ documentan en sus diseños y no se repiten aquí.
 La implementación 2.5.x tiene brechas conocidas respecto a esta línea base:
 
 - `init --provider jira` aún no genera configuración ni claves específicas de Jira.
-- `providers test` de Trello valida valores locales, pero no acceso remoto.
 - La redacción de fallos HTTP de Trello no tiene cobertura regresiva explícita contra filtración del token.
 
 Estas notas son entradas de seguimiento, no excepciones a los requisitos.

@@ -54,5 +54,5 @@ Pass the destination and workflow settings as JSON to `workforge setup` with
 3. Use an API key and token for an account with access to the board. For later
    synchronization, authorize write access and ensure the account can create
    and move cards. WorkForge reads `TRELLO_API_KEY` and `TRELLO_API_TOKEN`.
-   `workforge providers test` currently checks Trello configuration presence.
+   `workforge providers test` checks that the destination list is readable and open.
    [Generate a key and token](https://support.atlassian.com/trello/docs/getting-started-with-trello-rest-api/)
