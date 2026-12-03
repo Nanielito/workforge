@@ -49,10 +49,14 @@ def save_setup_config(
     if updated == original:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
+    write_local_file(path, updated)
+
+
+def write_local_file(path: Path, content: str) -> None:
+    with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False) as temporary:
         temporary_path = Path(temporary.name)
         try:
-            temporary.write(updated)
+            temporary.write(content)
             temporary.close()
             temporary_path.replace(path)
         finally:
@@ -71,22 +75,20 @@ def _merge_setup_settings(current: dict[str, Any], settings: dict[str, Any], rep
 
 
 def load_workspace_config(workspace_path: Path) -> WorkspaceConfig:
-    return load_workspace(workspace_path).config
-
-
-def load_workspace(workspace_path: Path) -> WorkspaceRuntime:
     config_path = workspace_path / "workforge.yaml"
     if not config_path.exists():
         raise FileNotFoundError(f"Workspace config not found: {config_path}")
 
-    env_path = workspace_path / ".env"
-    env: dict[str, str] = {}
-    if env_path.exists():
-        env = {key: value for key, value in dotenv_values(env_path).items() if value is not None}
-
     raw_config = yaml.safe_load(config_path.read_text()) or {}
+    return WorkspaceConfig.model_validate(raw_config)
+
+
+def load_workspace(workspace_path: Path) -> WorkspaceRuntime:
+    config = load_workspace_config(workspace_path)
+    env_path = workspace_path / ".env"
+    env = {key: value for key, value in dotenv_values(env_path).items() if value is not None} if env_path.exists() else {}
     return WorkspaceRuntime(
         path=workspace_path,
-        config=WorkspaceConfig.model_validate(raw_config),
+        config=config,
         env=env,
     )

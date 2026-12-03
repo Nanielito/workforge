@@ -15,8 +15,8 @@ installation of that single skill with `npx skills` and manual copying into the
 agent's project skill directory. Use `.agents/skills/setup-workforge/` as the
 Codex example. The skill can run from either installation.
 
-Reuse the available `workforge` command if its help lists the setup command
-described below. For a missing or incompatible CLI, use the supported isolated
+Reuse the available `workforge` command if its help lists `setup` and
+`setup-credentials`. For a missing or incompatible CLI, use the supported isolated
 installation or upgrade steps in the [distribution guide](distribution.md).
 Document the first supported release once the command ships. If installation
 is unavailable, report the missing prerequisite and resume after it is resolved.
@@ -35,7 +35,7 @@ is unavailable, report the missing prerequisite and resume after it is resolved.
    existing workspace format. Require explicit approval before passing
    `--replace-settings` to resolve conflicts with existing values.
 4. Reuse workspace-local credentials when available. Otherwise, have the user
-   run the CLI credential prompt in their own terminal. Read tokens with echo
+   run `workforge setup-credentials <workspace>` in their own terminal. Read tokens with echo
    disabled and store them in the workspace `.env`. Accept secret values only
    through that prompt. Keep them out of skill context, CLI arguments, output,
    saved previews, and Git. Verify that the `.env` path is ignored and untracked
