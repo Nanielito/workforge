@@ -16,6 +16,52 @@ from workforge.providers.trello import (
 )
 
 
+def test_check_reads_the_destination_list_without_writes() -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/1/lists/todo-list"
+        assert dict(request.url.params) == {"key": "example-key", "token": "example-token", "fields": "closed"}
+        return httpx.Response(200, json={"closed": False})
+
+    provider = TrelloProvider(
+        {"list_id": "todo-list"},
+        {"TRELLO_API_KEY": "example-key", "TRELLO_API_TOKEN": "example-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    assert asyncio.run(provider.check()).ok
+
+
+@pytest.mark.parametrize(
+    ("status_code", "payload", "message"),
+    [
+        (401, {"message": "example-token"}, "HTTP 401"),
+        (200, {"closed": True}, "closed"),
+        (200, {}, "could not verify"),
+    ],
+)
+def test_check_reports_invalid_destinations_without_exposing_credentials(status_code, payload, message) -> None:
+    provider = TrelloProvider(
+        {"list_id": "todo-list"},
+        {"TRELLO_API_KEY": "example-key", "TRELLO_API_TOKEN": "example-token"},
+        transport=httpx.MockTransport(lambda request: httpx.Response(status_code, json=payload)),
+    )
+    result = asyncio.run(provider.check())
+    assert not result.ok
+    assert message in result.message
+    assert "example-token" not in result.message
+    assert "example-key" not in result.message
+
+
+def test_check_validates_local_configuration_before_the_request() -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        pytest.fail("Invalid configuration should not contact Trello")
+
+    provider = TrelloProvider({}, {}, transport=httpx.MockTransport(respond))
+    result = asyncio.run(provider.check())
+    assert not result.ok
+    assert "TRELLO_API_TOKEN" in result.message
+
+
 def test_dependency_retry_preserves_checklists_and_attachments() -> None:
     blocked_url = "https://trello.com/c/blocked"
     prerequisite_url = "https://trello.com/c/prerequisite"

@@ -1,11 +1,13 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
 from workforge.cli import app
 from workforge.config import load_workspace
+from workforge.providers.registry import build_provider
 
 
 STATES = {"todo": "Todo", "doing": "In Progress", "done": "Done"}
@@ -77,3 +79,54 @@ def test_invalid_setup_settings_do_not_create_workspace_or_echo_values(tmp_path:
     assert "Invalid provider settings" in result.output
     assert "example-hidden-value" not in result.output
     assert not workspace.exists()
+
+
+@pytest.mark.parametrize("provider", SETTINGS)
+def test_setup_checks_access_then_previews_without_provider_writes(tmp_path: Path, provider: str, monkeypatch) -> None:
+    runner = CliRunner()
+    workspace = tmp_path / ".workforge"
+    assert runner.invoke(app, ["setup", str(workspace), "-p", provider, "--settings", json.dumps(SETTINGS[provider])]).exit_code == 0
+    credentials, responses = {
+        "github": (
+            "GITHUB_TOKEN=example-token\n",
+            {("POST", "/graphql"): {"data": {"user": {
+                "repository": {"nameWithOwner": "octocat/example"}, "projectV2": {"title": "Example"},
+            }}}},
+        ),
+        "jira": (
+            "JIRA_EMAIL=user@example.test\nJIRA_API_TOKEN=example-token\n",
+            {("GET", "/rest/api/3/myself"): {"displayName": "Example"}, ("GET", "/rest/api/3/project/WF"): {"key": "WF"}},
+        ),
+        "trello": (
+            "TRELLO_API_KEY=example-key\nTRELLO_API_TOKEN=example-token\n",
+            {("GET", "/1/lists/Todo"): {"closed": False}},
+        ),
+    }[provider]
+    (workspace / ".env").write_text(credentials)
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        target = (request.method, request.url.path)
+        requests.append(target)
+        if provider == "github":
+            payload = json.loads(request.content)
+            assert "mutation" not in payload["query"]
+            assert payload["variables"] == {"owner": "octocat", "repository": "example", "project": 7}
+        return httpx.Response(200, json=responses[target])
+
+    def build_mocked_provider(name, config, env):
+        adapter = build_provider(name, config, env)
+        adapter.transport = httpx.MockTransport(respond)
+        return adapter
+
+    monkeypatch.setattr("workforge.cli.build_provider", build_mocked_provider)
+    check = runner.invoke(app, ["providers", "test", "-w", str(workspace)])
+    assert check.exit_code == 0, check.output
+    assert json.loads(check.output)["ok"] is True
+    assert "example-token" not in check.output
+    requirement = workspace / "inbox" / "example.md"
+    requirement.write_text("## Example requirement\n\nVerify provider setup.\n\n- Preview a ticket\n")
+    preview = runner.invoke(app, ["preview", str(requirement), "-w", str(workspace)])
+    assert preview.exit_code == 0, preview.output
+    assert json.loads(preview.output)[0]["title"] == "Example requirement"
+    assert requests == list(responses)

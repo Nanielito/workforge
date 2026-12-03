@@ -36,6 +36,30 @@ class TrelloProvider(PlanningProvider):
         self.transport = transport
 
     async def check(self) -> ProviderCheck:
+        if error := self._configuration_error():
+            return ProviderCheck(provider=self.name, ok=False, message=error)
+        if not isinstance(self.list_id, str) or not self.list_id.isascii() or not self.list_id.replace("-", "").isalnum():
+            return ProviderCheck(provider=self.name, ok=False, message="Invalid providers.trello.list_id.")
+
+        try:
+            async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
+                response = await client.get(f"/lists/{self.list_id}", params={**self._auth_params(), "fields": "closed"})
+                response.raise_for_status()
+                closed = response.json()["closed"]
+        except httpx.HTTPStatusError as error:
+            return ProviderCheck(
+                provider=self.name,
+                ok=False,
+                message=f"Trello could not read the destination list (HTTP {error.response.status_code}).",
+            )
+        except (httpx.RequestError, ValueError, KeyError, TypeError):
+            return ProviderCheck(provider=self.name, ok=False, message="Trello could not verify the destination list.")
+
+        if closed is not False:
+            return ProviderCheck(provider=self.name, ok=False, message="The Trello destination list is closed or invalid.")
+        return ProviderCheck(provider=self.name, ok=True, message="Trello read access verified for the destination list.")
+
+    def _configuration_error(self) -> str | None:
         missing = [
             name
             for name, value in {
@@ -46,19 +70,11 @@ class TrelloProvider(PlanningProvider):
             if not value
         ]
 
-        if missing:
-            return ProviderCheck(
-                provider=self.name,
-                ok=False,
-                message=f"Missing configuration: {', '.join(missing)}",
-            )
-
-        return ProviderCheck(provider=self.name, ok=True, message="Trello configuration is present.")
+        return f"Missing configuration: {', '.join(missing)}" if missing else None
 
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
             card = await self._create_card(client, requirement)
@@ -75,9 +91,8 @@ class TrelloProvider(PlanningProvider):
         )
 
     async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
-        check = await self.check()
-        if not check.ok:
-            raise DependencyError(check.message)
+        if error := self._configuration_error():
+            raise DependencyError(error)
         if any(ref.provider != self.name for ref in (item, prerequisite)):
             raise DependencyError("Trello dependencies require two Trello cards.")
 
@@ -118,9 +133,8 @@ class TrelloProvider(PlanningProvider):
             raise DependencyError(f"Trello could not {step}. Check network access and card permissions.") from None
 
     async def get_item_status(self, item: CreatedItem) -> ItemStatus:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
             card = await self._get_card(client, item.id)
@@ -138,9 +152,8 @@ class TrelloProvider(PlanningProvider):
         )
 
     async def update_requirement_tasks(self, item: CreatedItem, requirement: Requirement) -> ItemStatus:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
             card = await self._get_card(client, item.id)
@@ -173,9 +186,8 @@ class TrelloProvider(PlanningProvider):
         )
 
     async def complete_task(self, item: CreatedItem, task_ref: str) -> ItemStatus:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
             card = await self._get_card(client, item.id)
@@ -194,9 +206,8 @@ class TrelloProvider(PlanningProvider):
         )
 
     async def comment_item(self, item: CreatedItem, text: str) -> ItemStatus:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
             await self._comment_card(client, item.id, text)
@@ -204,9 +215,8 @@ class TrelloProvider(PlanningProvider):
         return await self.get_item_status(item)
 
     async def move_item(self, item: CreatedItem, status_ref: str) -> ItemStatus:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         list_id = self._configured_list_id(status_ref) or status_ref
 
@@ -216,9 +226,8 @@ class TrelloProvider(PlanningProvider):
         return await self.get_item_status(item)
 
     async def claim_item(self, item: CreatedItem, assignee_ref: str = "@me") -> ItemStatus:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
             board_id = await self._get_board_id_for_list(client, self.list_id)
@@ -237,9 +246,8 @@ class TrelloProvider(PlanningProvider):
         assignee_ref: str | None = None,
         status_ref: str | None = None,
     ) -> list[CreatedItem]:
-        check = await self.check()
-        if not check.ok:
-            raise RuntimeError(check.message)
+        if error := self._configuration_error():
+            raise RuntimeError(error)
 
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport) as client:
             board_id = await self._get_board_id_for_list(client, self.list_id)
