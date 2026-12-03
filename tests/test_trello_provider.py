@@ -16,11 +16,12 @@ from workforge.providers.trello import (
 )
 
 
-def test_check_reads_the_destination_list_without_writes() -> None:
+def test_check_reads_the_destination_list_without_logging_credentials(caplog: pytest.LogCaptureFixture) -> None:
     def respond(request: httpx.Request) -> httpx.Response:
         assert request.method == "GET"
         assert request.url.path == "/1/lists/todo-list"
-        assert dict(request.url.params) == {"key": "example-key", "token": "example-token", "fields": "closed"}
+        assert dict(request.url.params) == {"fields": "closed"}
+        assert request.headers["Authorization"] == 'OAuth oauth_consumer_key="example-key", oauth_token="example-token"'
         return httpx.Response(200, json={"closed": False})
 
     provider = TrelloProvider(
@@ -28,7 +29,14 @@ def test_check_reads_the_destination_list_without_writes() -> None:
         {"TRELLO_API_KEY": "example-key", "TRELLO_API_TOKEN": "example-token"},
         transport=httpx.MockTransport(respond),
     )
-    assert asyncio.run(provider.check()).ok
+    with caplog.at_level("INFO", logger="httpx"):
+        result = asyncio.run(provider.check())
+
+    assert result.ok
+    assert "GET https://api.trello.com/1/lists/todo-list?fields=closed" in caplog.text
+    for value in ("example-key", "example-token"):
+        assert value not in caplog.text
+        assert value not in result.message
 
 
 @pytest.mark.parametrize(
@@ -39,17 +47,20 @@ def test_check_reads_the_destination_list_without_writes() -> None:
         (200, {}, "could not verify"),
     ],
 )
-def test_check_reports_invalid_destinations_without_exposing_credentials(status_code, payload, message) -> None:
+def test_check_reports_invalid_destinations_without_exposing_credentials(status_code, payload, message, caplog) -> None:
     provider = TrelloProvider(
         {"list_id": "todo-list"},
         {"TRELLO_API_KEY": "example-key", "TRELLO_API_TOKEN": "example-token"},
         transport=httpx.MockTransport(lambda request: httpx.Response(status_code, json=payload)),
     )
-    result = asyncio.run(provider.check())
+    with caplog.at_level("INFO", logger="httpx"):
+        result = asyncio.run(provider.check())
     assert not result.ok
     assert message in result.message
     assert "example-token" not in result.message
     assert "example-key" not in result.message
+    assert "example-token" not in caplog.text
+    assert "example-key" not in caplog.text
 
 
 def test_check_validates_local_configuration_before_the_request() -> None:
@@ -79,6 +90,9 @@ def test_dependency_retry_preserves_checklists_and_attachments() -> None:
 
     def respond(request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        assert request.headers["Authorization"] == 'OAuth oauth_consumer_key="key", oauth_token="secret-token"'
+        assert "key" not in request.url.params
+        assert "token" not in request.url.params
         if request.method == "GET":
             if path == "/1/cards/blocked":
                 return httpx.Response(200, json={"id": "blocked", "name": "Blocked"})
