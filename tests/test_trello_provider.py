@@ -73,6 +73,26 @@ def test_check_validates_local_configuration_before_the_request() -> None:
     assert "TRELLO_API_TOKEN" in result.message
 
 
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("TRELLO_API_KEY", "example-key\n"), ("TRELLO_API_TOKEN", "example-tokén")],
+)
+def test_malformed_credentials_are_rejected_before_reads_and_writes(setting: str, value: str) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        pytest.fail("Invalid credentials should not contact Trello")
+
+    credentials = {"TRELLO_API_KEY": "example-key", "TRELLO_API_TOKEN": "example-token"}
+    credentials[setting] = value
+    provider = TrelloProvider({"list_id": "todo-list"}, credentials, transport=httpx.MockTransport(respond))
+
+    result = asyncio.run(provider.check())
+    assert not result.ok
+    assert result.message == f"Invalid configuration: {setting} must contain only printable ASCII characters."
+    with pytest.raises(RuntimeError) as error:
+        asyncio.run(provider.create_requirement(Requirement(title="Example")))
+    assert str(error.value) == result.message
+
+
 def test_dependency_retry_preserves_checklists_and_attachments() -> None:
     blocked_url = "https://trello.com/c/blocked"
     prerequisite_url = "https://trello.com/c/prerequisite"
