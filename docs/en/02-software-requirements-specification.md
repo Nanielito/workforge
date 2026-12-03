@@ -76,7 +76,6 @@ designs rather than repeated here.
 The 2.5.x implementation has known gaps against this draft baseline:
 
 - `init --provider jira` does not yet emit Jira-specific configuration or credential keys.
-- Trello `providers test` validates required local values but does not verify remote access.
 - Trello HTTP failure redaction does not yet have explicit token-leak regression coverage.
 
 These notes are follow-up inputs, not exceptions to the requirements.

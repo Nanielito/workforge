@@ -152,6 +152,9 @@ for the workspace's default provider. The workspace `.env` must be untracked
 and ignored by Git. For `.workforge`, add `.workforge/.env` to the project's
 `.gitignore` before running the command.
 
+Run `workforge providers test --workspace <workspace>` to check provider
+access. For Trello, it reads the destination list and checks that it is open.
+
 Run `workforge guide` for an offline quick-start guide included with the CLI.
 It covers setup, preview and creation, and working on saved items.
 

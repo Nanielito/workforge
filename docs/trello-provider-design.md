@@ -24,9 +24,8 @@ providers:
       docs: trello-label-id
 ```
 
-Lists and labels must already exist. `providers test` currently validates that
-the credentials and destination list are configured; it does not make a Trello
-request.
+Lists and labels must already exist. `providers test` validates local settings
+and reads the destination list to verify access and confirm that it is open.
 
 ## Contract mapping
 
