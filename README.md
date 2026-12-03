@@ -146,6 +146,12 @@ for the JSON settings for each provider. The command rejects conflicting changes
 to existing settings unless you pass `--replace-settings`. Supply only
 non-secret settings in the JSON.
 
+After setup, run `workforge setup-credentials <workspace>` in your own
+terminal. WorkForge prompts with echo disabled for any missing credentials
+for the workspace's default provider. The workspace `.env` must be untracked
+and ignored by Git. For `.workforge`, add `.workforge/.env` to the project's
+`.gitignore` before running the command.
+
 Run `workforge guide` for an offline quick-start guide included with the CLI.
 It covers setup, preview and creation, and working on saved items.
 

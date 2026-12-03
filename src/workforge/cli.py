@@ -1,7 +1,10 @@
 import asyncio
 import json
 import re
+import sys
 import unicodedata
+import warnings
+from getpass import GetPassWarning, getpass
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
@@ -13,10 +16,11 @@ import yaml
 
 from workforge.config import WorkspaceRuntime, load_workspace, save_setup_config
 from workforge.core.parser import parse_markdown_requirements
+from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
 from workforge.providers.base import DependencyError
 from workforge.providers.registry import build_provider, dependency_preview_note
-from workforge.providers.setup import parse_setup_settings
+from workforge.providers.setup import SETUP_CREDENTIALS, parse_setup_settings
 
 app = typer.Typer(no_args_is_help=True, help="Manage planning items. Run 'workforge guide' for example workflows.")
 providers_app = typer.Typer(no_args_is_help=True, help="Inspect provider configuration and access.")
@@ -68,6 +72,35 @@ def setup(
         typer.echo(str(error) if type(error) is ValueError else "Could not configure the workspace.", err=True)
         raise typer.Exit(1) from None
     typer.echo(f"Configured {provider} in {workspace}")
+
+
+@app.command(help="Prompt for missing credentials for the workspace's default provider.")
+def setup_credentials(
+    workspace: Path = typer.Argument(Path(".workforge"), help="Configured workspace directory."),
+) -> None:
+    try:
+        saved = save_missing_credentials(workspace, _prompt_credential)
+    except CredentialSetupError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    except (EOFError, KeyboardInterrupt):
+        typer.echo("Credential entry cancelled.", err=True)
+        raise typer.Exit(1) from None
+    except (OSError, ValueError, yaml.YAMLError):
+        typer.echo("Could not read the workspace or save its credentials.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo("Saved missing credentials locally." if saved else "Workspace credentials are already present.")
+
+
+def _prompt_credential(key: str) -> str:
+    if not sys.stdin.isatty():
+        raise CredentialSetupError("Run workforge setup-credentials in your own interactive terminal.")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GetPassWarning)
+        try:
+            return getpass(f"{key}: ")
+        except GetPassWarning:
+            raise CredentialSetupError("Could not disable terminal echo. No credentials were saved.") from None
 
 
 @app.command(help="Parse and validate Markdown without contacting the provider.")
@@ -872,14 +905,7 @@ def _workspace_config_template(name: str, provider: str, namespace: str) -> str:
 
 
 def _env_example_template(provider: str) -> str:
-    if provider == "trello":
-        return "TRELLO_API_KEY=\nTRELLO_API_TOKEN=\n"
-    if provider == "github":
-        return "GITHUB_TOKEN=\n"
-    if provider == "jira":
-        return "JIRA_EMAIL=\nJIRA_API_TOKEN=\n"
-
-    return ""
+    return "".join(f"{key}=\n" for key in SETUP_CREDENTIALS.get(provider, ()))
 
 
 def _workspace_readme_template() -> str:
