@@ -30,9 +30,10 @@ is unavailable, report the missing prerequisite and resume after it is resolved.
    remote when the remote is unambiguous. Confirm the project or list selection
    with the user. Link to the provider guide when the destination needs to be
    created or the user needs help finding identifiers or permissions.
-3. Pass the non-secret settings to a WorkForge setup command. Reuse `init` for
-   scaffolding and the existing config loader and provider validation. Treat
-   setup as an additive CLI capability with the existing workspace format.
+3. Pass the non-secret settings to `workforge setup <workspace> --provider
+   <provider> --settings '<json>'`. Reuse `init` for scaffolding and retain the
+   existing workspace format. Require explicit approval before passing
+   `--replace-settings` to resolve conflicts with existing values.
 4. Reuse workspace-local credentials when available. Otherwise, have the user
    run the CLI credential prompt in their own terminal. Read tokens with echo
    disabled and store them in the workspace `.env`. Accept secret values only
