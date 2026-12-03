@@ -111,6 +111,34 @@ because HTTPX uses it in place of the bundled roots.
 
 ## Quick Start
 
+### Set up with a coding agent
+
+The [`setup-workforge` skill](skills/setup-workforge/SKILL.md) guides a coding
+agent through configuring GitHub Projects, Jira Cloud, or Trello. The agent
+needs to support Agent Skills and be able to run local shell commands.
+
+To install just this skill, run the following from the project where you want
+to use WorkForge. The [skills installer](https://github.com/vercel-labs/skills#install-a-skill)
+requires Node.js 22.20 or later.
+
+```bash
+npx skills add nanielito/workforge --skill setup-workforge -a codex
+```
+
+For another supported agent, replace `codex` with its installer target or omit
+`-a codex` to choose interactively. To install without Node.js, copy the entire
+[`skills/setup-workforge`](skills/setup-workforge) directory into your agent's
+project skills directory. For Codex, the resulting entry point is
+`.agents/skills/setup-workforge/SKILL.md`. For Claude Code, use
+`.claude/skills/setup-workforge/SKILL.md`. Keep `references/` alongside it so
+the agent can open the provider setup guide.
+
+Ask your agent to set up WorkForge for the project and name your provider. In
+Codex, you can invoke `$setup-workforge` explicitly. The skill checks for a
+compatible CLI when you invoke it.
+
+### Set up from the terminal
+
 Run `workforge guide` for an offline quick-start guide included with the CLI.
 It covers setup, preview and creation, and working on saved items.
 
