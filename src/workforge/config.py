@@ -41,7 +41,7 @@ def save_setup_config(
     scaffold = template["providers"][provider]
     # A complete init template has defaults alongside its destination placeholders.
     allow_replace = replace or not existing or current == scaffold
-    _merge_setup_settings(current, settings, allow_replace)
+    _merge_setup_settings(current, settings, scaffold, allow_replace)
     providers[provider] = current
     raw["default_provider"] = provider
     WorkspaceConfig.model_validate(raw)
@@ -63,12 +63,16 @@ def write_local_file(path: Path, content: str) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
-def _merge_setup_settings(current: dict[str, Any], settings: dict[str, Any], replace: bool) -> None:
+def _merge_setup_settings(
+    current: dict[str, Any], settings: dict[str, Any], scaffold: dict[str, Any], replace: bool
+) -> None:
     for key, value in settings.items():
         previous = current.get(key)
+        default = scaffold.get(key)
+        is_placeholder = isinstance(default, str) and default.startswith("replace-with-") and previous == default
         if isinstance(previous, dict) and isinstance(value, dict):
-            _merge_setup_settings(previous, value, replace)
-        elif previous in (None, "", value) or replace:
+            _merge_setup_settings(previous, value, default if isinstance(default, dict) else {}, replace)
+        elif previous in (None, "", value) or is_placeholder or replace:
             current[key] = value
         else:
             raise ValueError(f"Setup would change an existing value for {key}. Use --replace-settings to allow it.")

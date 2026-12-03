@@ -143,9 +143,9 @@ newer.
 `workforge setup <workspace> --provider <provider> --settings '<json>'`
 configures the destination and status mappings locally. See the
 [provider destination guide](skills/setup-workforge/references/provider-destinations.md)
-for the JSON settings for each provider. The command rejects conflicting changes
-to existing settings unless you pass `--replace-settings`. Supply only
-non-secret settings in the JSON.
+for the JSON settings for each provider. Re-running setup fills missing fields
+and known scaffold placeholders. Changes to existing values require
+`--replace-settings`. Supply only non-secret settings in the JSON.
 
 After setup, run `workforge setup-credentials <workspace>` in your own
 terminal. WorkForge prompts with echo disabled for any missing credentials
