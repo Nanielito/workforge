@@ -3,6 +3,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from workforge.cli import app
@@ -68,6 +69,38 @@ def test_setup_requires_explicit_replacement_and_preserves_unrelated_settings(tm
     settings = load_workspace(tmp_path).config.providers["github"]
     assert settings["repository"] == "another"
     assert settings["labels"] == {"bug": "Bug"}
+
+
+@pytest.mark.parametrize(
+    ("provider", "partial", "destination_field", "other_destination"),
+    [
+        ("github", {"owner": "octocat", "project_number": 7}, "project_number", 8),
+        ("jira", {"site_url": "https://example.atlassian.net", "project_key": "WF"}, "project_key", "OTHER"),
+        ("trello", {"list_id": "Todo"}, "list_id", "Another list"),
+    ],
+)
+def test_setup_resumes_partial_scaffold_without_replacing_values(
+    tmp_path: Path, provider: str, partial: dict, destination_field: str, other_destination: int | str
+) -> None:
+    runner = CliRunner()
+    workspace = tmp_path / ".workforge"
+    assert runner.invoke(app, ["init", str(workspace), "--provider", provider]).exit_code == 0
+    path = workspace / "workforge.yaml"
+    raw = yaml.safe_load(path.read_text())
+    raw["providers"][provider].update(partial, labels={"bug": "Bug"})
+    path.write_text(yaml.safe_dump(raw))
+    previous = path.read_text()
+    args = ["setup", str(workspace), "--provider", provider, "--settings"]
+    conflicting = SETTINGS[provider] | {destination_field: other_destination}
+
+    result = runner.invoke(app, [*args, json.dumps(conflicting)])
+    assert result.exit_code == 1
+    assert "--replace-settings" in result.output
+    assert path.read_text() == previous
+
+    result = runner.invoke(app, [*args, json.dumps(SETTINGS[provider])])
+    assert result.exit_code == 0, result.output
+    assert load_workspace(workspace).config.providers[provider] == raw["providers"][provider] | SETTINGS[provider]
 
 
 def test_invalid_setup_settings_do_not_create_workspace_or_echo_values(tmp_path: Path) -> None:
