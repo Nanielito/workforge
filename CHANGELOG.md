@@ -1,3 +1,23 @@
+## [3.1.0] - 2026-12-03
+
+### 🚀 Features
+
+- *(cli)* Configure workspace provider settings
+- *(cli)* Prompt for missing workspace credentials
+
+### 🐛 Bug Fixes
+
+- *(trello)* Verify destination access during provider checks
+- *(skills)* Require compatible python for cli setup
+- *(trello)* Keep credentials out of request logs
+- *(trello)* Validate credentials before building auth headers
+- *(skills)* Resume partial setup after destination confirmation
+
+### 📚 Documentation
+
+- *(skills)* Define the WorkForge setup workflow
+- *(skills)* Add provider destination setup guides
+- *(skills)* Document setup skill installation
 ## [3.0.0] - 2026-12-02
 
 ### 🚀 Features
@@ -12,6 +32,10 @@
 ### 📚 Documentation
 
 - Document migration from v2 to v3
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.0.0
 ## [2.6.0] - 2026-12-02
 
 ### 🚀 Features
