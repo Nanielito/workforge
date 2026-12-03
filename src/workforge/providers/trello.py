@@ -60,17 +60,15 @@ class TrelloProvider(PlanningProvider):
         return ProviderCheck(provider=self.name, ok=True, message="Trello read access verified for the destination list.")
 
     def _configuration_error(self) -> str | None:
-        missing = [
-            name
-            for name, value in {
-                "TRELLO_API_KEY": self.api_key,
-                "TRELLO_API_TOKEN": self.api_token,
-                "providers.trello.list_id": self.list_id,
-            }.items()
-            if not value
-        ]
-
-        return f"Missing configuration: {', '.join(missing)}" if missing else None
+        credentials = {"TRELLO_API_KEY": self.api_key, "TRELLO_API_TOKEN": self.api_token}
+        required = {**credentials, "providers.trello.list_id": self.list_id}
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            return f"Missing configuration: {', '.join(missing)}"
+        for name, value in credentials.items():
+            if not value.isascii() or not value.isprintable():
+                return f"Invalid configuration: {name} must contain only printable ASCII characters."
+        return None
 
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
         if error := self._configuration_error():

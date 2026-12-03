@@ -28,6 +28,8 @@ Lists and labels must already exist. `providers test` validates local settings
 and reads the destination list to verify access and confirm that it is open.
 The adapter sends its API key and token in Trello's documented authorization
 header, keeping credential values out of request URLs and HTTPX request logs.
+It rejects credentials containing non-printable or non-ASCII characters before
+sending a request and reports the invalid setting by name.
 [Trello REST API authorization](https://developer.atlassian.com/cloud/trello/guides/rest-api/authorization/#authorization-header)
 
 ## Contract mapping
