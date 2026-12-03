@@ -139,6 +139,13 @@ compatible CLI when you invoke it.
 
 ### Set up from the terminal
 
+`workforge setup <workspace> --provider <provider> --settings '<json>'`
+configures the destination and status mappings locally. See the
+[provider destination guide](skills/setup-workforge/references/provider-destinations.md)
+for the JSON settings for each provider. The command rejects conflicting changes
+to existing settings unless you pass `--replace-settings`. Supply only
+non-secret settings in the JSON.
+
 Run `workforge guide` for an offline quick-start guide included with the CLI.
 It covers setup, preview and creation, and working on saved items.
 

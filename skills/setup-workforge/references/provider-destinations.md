@@ -4,6 +4,15 @@ Choose the section for your provider. Use the provider's UI to create resources
 with an account that has permission to manage them. Enter credentials only in
 the local WorkForge credential prompt.
 
+Pass the destination and workflow settings as JSON to `workforge setup` with
+`--settings`. Use the exact status names or list IDs from the provider.
+
+| Provider | JSON shape |
+| --- | --- |
+| `github` | `{"owner":"octocat","repository":"example","project_number":7,"status":{"field":"Status","values":{"todo":"Todo","doing":"In Progress","done":"Done"}}}` |
+| `jira` | `{"site_url":"https://example.atlassian.net","project_key":"WF","issue_type":"Task","status":{"values":{"todo":"To Do","doing":"In Progress","done":"Done"}}}` |
+| `trello` | `{"list_id":"todo-id","lists":{"todo":"todo-id","doing":"doing-id","done":"done-id"}}` |
+
 ## GitHub Projects
 
 1. Use an existing repository with Issues enabled or select **New repository**

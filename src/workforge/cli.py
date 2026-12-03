@@ -11,11 +11,12 @@ from typing import Any
 import typer
 import yaml
 
-from workforge.config import WorkspaceRuntime, load_workspace
+from workforge.config import WorkspaceRuntime, load_workspace, save_setup_config
 from workforge.core.parser import parse_markdown_requirements
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
 from workforge.providers.base import DependencyError
 from workforge.providers.registry import build_provider, dependency_preview_note
+from workforge.providers.setup import parse_setup_settings
 
 app = typer.Typer(no_args_is_help=True, help="Manage planning items. Run 'workforge guide' for example workflows.")
 providers_app = typer.Typer(no_args_is_help=True, help="Inspect provider configuration and access.")
@@ -48,6 +49,25 @@ def init(
         typer.echo("")
         typer.echo("Recommended .gitignore entries:")
         typer.echo(_project_workspace_gitignore_block(workspace))
+
+
+@app.command(help="Configure the local destination and status mappings for a provider.")
+def setup(
+    workspace: Path = typer.Argument(Path(".workforge"), help="Workspace directory to configure."),
+    provider: str = typer.Option(..., "--provider", "-p", help="github, jira, or trello."),
+    settings: str = typer.Option(..., "--settings", help="Non-secret provider settings as a JSON object."),
+    replace_settings: bool = typer.Option(False, "--replace-settings", help="Replace conflicting provider settings."),
+) -> None:
+    try:
+        provider_settings = parse_setup_settings(provider, settings)
+        name = workspace.name.removeprefix(".") or "workspace"
+        template = yaml.safe_load(_workspace_config_template(name, provider, name))
+        save_setup_config(workspace / "workforge.yaml", template, provider, provider_settings, replace_settings)
+        _init_workspace(workspace, name, provider, None, False)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        typer.echo(str(error) if type(error) is ValueError else "Could not configure the workspace.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"Configured {provider} in {workspace}")
 
 
 @app.command(help="Parse and validate Markdown without contacting the provider.")
@@ -856,6 +876,8 @@ def _env_example_template(provider: str) -> str:
         return "TRELLO_API_KEY=\nTRELLO_API_TOKEN=\n"
     if provider == "github":
         return "GITHUB_TOKEN=\n"
+    if provider == "jira":
+        return "JIRA_EMAIL=\nJIRA_API_TOKEN=\n"
 
     return ""
 
