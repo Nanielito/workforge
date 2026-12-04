@@ -1,3 +1,12 @@
+## [3.3.0] - 2026-12-04
+
+### 🚀 Features
+
+- Improve publishing approval and pull request handoff
+
+### 🧪 Testing
+
+- *(cli)* Handle styled usage errors
 ## [3.2.0] - 2026-12-04
 
 ### 🚀 Features
@@ -22,6 +31,10 @@
 ### ⚡ Performance
 
 - *(skills)* Reduce redundant work in skill workflows
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.2.0
 ## [3.1.0] - 2026-12-03
 
 ### 🚀 Features
