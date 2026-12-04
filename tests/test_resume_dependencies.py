@@ -1,10 +1,12 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
 from workforge.cli import app
+from workforge.providers.github import GitHubProvider
 
 
 FRONTEND = {"provider": "github", "id": "11", "title": "Frontend", "depends_on": ["api"]}
@@ -72,3 +74,74 @@ def test_dependency_preview_uses_workspace_default_and_accepts_legacy_output(sav
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == []
+
+
+def test_dependency_recovery_retries_partial_failure_without_recreating_items(
+    saved_items: Path, tmp_path: Path, monkeypatch
+) -> None:
+    original = json.dumps([
+        FRONTEND, API, FRONTEND | {"id": "13", "title": "Mobile"}, FRONTEND | {"id": "14", "title": "Docs"}
+    ])
+    saved_items.write_text(original)
+    (tmp_path / "workforge.yaml").write_text(
+        "name: recovery\ndefault_provider: github\nproviders:\n  github:\n    owner: owner\n"
+        "    repository: workforge\n    project_number: 1\n"
+    )
+    (tmp_path / ".env").write_text("GITHUB_TOKEN=example-token\n")
+    linked = set()
+    writes = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.headers["Authorization"] == "Bearer example-token"
+        path = request.url.path
+        if request.method == "GET" and path == "/repos/owner/workforge/issues/12":
+            return httpx.Response(200, json={"id": 4321})
+        assert path.endswith("/dependencies/blocked_by")
+        item_id = path.split("/")[-3]
+        if request.method == "GET":
+            links = [{"id": 4321}] if item_id in linked else []
+            return httpx.Response(200, json=links)
+        assert request.method == "POST" and json.loads(request.content) == {"issue_id": 4321}
+        assert item_id not in linked
+        writes.append(item_id)
+        if item_id == "13" and writes.count("13") == 1:
+            return httpx.Response(503, json={"message": "example-token"})
+        linked.add(item_id)
+        return httpx.Response(201, json={"id": 4321})
+
+    def build_mocked_provider(name, config, env):
+        assert name == "github"
+        return GitHubProvider(config, env, transport=httpx.MockTransport(respond))
+
+    monkeypatch.setattr("workforge.cli.build_provider", build_mocked_provider)
+    args = [*COMMAND, "-w", str(tmp_path), "--execute"]
+    first = CliRunner().invoke(app, args)
+
+    assert first.exit_code == 1, first.output
+    results = json.loads(first.stdout)
+    assert [(row["item_id"], row["status"]) for row in results] == [
+        ("11", "reconciled"), ("13", "failed"), ("14", "reconciled")
+    ]
+    assert results[1]["prerequisite_id"] == "12"
+    assert "HTTP 503" in results[1]["error"] and "example-token" not in first.output
+    assert "rerun this command with --execute" in first.stderr
+    assert saved_items.read_text() == original
+
+    for _ in range(2):
+        retry = CliRunner().invoke(app, args)
+        assert retry.exit_code == 0, retry.output
+        assert all(row["status"] == "reconciled" for row in json.loads(retry.stdout))
+
+    assert writes == ["11", "13", "14", "13"]
+    assert linked == {"11", "13", "14"}
+    assert saved_items.read_text() == original
+
+
+def test_dependency_recovery_validates_the_entire_plan_before_connecting(saved_items: Path, tmp_path: Path) -> None:
+    saved_items.write_text(json.dumps([FRONTEND, API, FRONTEND | {"id": "13", "depends_on": ["missing"]}]))
+
+    result = CliRunner().invoke(app, [*COMMAND, "-w", str(tmp_path), "-p", "github", "--execute"])
+
+    assert result.exit_code == 2
+    assert "depends on unknown requirement ID: missing" in result.stderr
+    assert result.stdout == ""

@@ -20,6 +20,8 @@ def test_add_dependency_uses_numeric_prerequisite_id(lookup_status, link_status,
     def respond(request: httpx.Request) -> httpx.Response:
         requests.append((request.method, request.url.path))
         if request.method == "GET":
+            if request.url.path.endswith("/blocked_by"):
+                return httpx.Response(200, json=[])
             return httpx.Response(lookup_status, json={"id": 4321, "message": "secret-token"})
         assert json.loads(request.content) == {"issue_id": 4321}
         return httpx.Response(link_status, json={"message": "secret-token"})
@@ -40,8 +42,38 @@ def test_add_dependency_uses_numeric_prerequisite_id(lookup_status, link_status,
 
     expected = [("GET", "/repos/owner/workforge/issues/34")]
     if link_status:
-        expected.append(("POST", "/repos/owner/workforge/issues/12/dependencies/blocked_by"))
+        path = "/repos/owner/workforge/issues/12/dependencies/blocked_by"
+        expected.extend([("GET", path), ("POST", path)])
+        if link_status == 422:
+            expected.append(("GET", path))
     assert requests == expected
+
+
+def test_add_dependency_skips_existing_link_on_a_later_page() -> None:
+    pages = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        if request.url.path.endswith("/issues/34"):
+            return httpx.Response(200, json={"id": 4321})
+        assert request.url.path.endswith("/issues/12/dependencies/blocked_by")
+        page = request.url.params["page"]
+        pages.append(page)
+        if page == "1":
+            return httpx.Response(200, json=[{"id": 123}], headers={"Link": '<https://api.github.com/?page=2>; rel="next"'})
+        assert page == "2"
+        return httpx.Response(200, json=[{"id": 4321}])
+
+    provider = GitHubProvider(
+        {"owner": "owner", "repository": "workforge", "project_number": 1},
+        {"GITHUB_TOKEN": "example-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    blocked = CreatedItem(provider="github", id="12", title="Blocked")
+    prerequisite = CreatedItem(provider="github", id="34", title="Prerequisite")
+    asyncio.run(provider.add_dependency(blocked, prerequisite))
+
+    assert pages == ["1", "2"]
 
 
 def test_check_rejects_missing_configuration() -> None:

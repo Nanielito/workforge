@@ -207,11 +207,13 @@ class GitHubProvider(PlanningProvider):
                 issue_id = blocker.get("id") if isinstance(blocker, dict) else None
                 if type(issue_id) is not int or issue_id < 1:
                     raise DependencyError("GitHub did not return a valid prerequisite issue ID.")
-                response = await client.post(
-                    f"https://api.github.com/repos/{self.owner}/{self.repository}/issues/{item.id}/dependencies/blocked_by",
-                    headers=self._rest_headers(),
-                    json={"issue_id": issue_id},
-                )
+                url = f"https://api.github.com/repos/{self.owner}/{self.repository}/issues/{item.id}/dependencies/blocked_by"
+                headers = self._rest_headers()
+                if await self._has_dependency(client, url, headers, issue_id):
+                    return
+                response = await client.post(url, headers=headers, json={"issue_id": issue_id})
+                if response.status_code == 422 and await self._has_dependency(client, url, headers, issue_id):
+                    return
                 response.raise_for_status()
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
@@ -225,7 +227,23 @@ class GitHubProvider(PlanningProvider):
         except httpx.RequestError:
             raise DependencyError("GitHub dependency request failed. Check network access.") from None
         except ValueError:
-            raise DependencyError("GitHub returned an invalid prerequisite response.") from None
+            raise DependencyError("GitHub returned an invalid dependency response.") from None
+
+    async def _has_dependency(
+        self, client: httpx.AsyncClient, url: str, headers: dict[str, str], issue_id: int
+    ) -> bool:
+        page = 1
+        while True:
+            response = await client.get(url, headers=headers, params={"page": page, "per_page": 100})
+            response.raise_for_status()
+            links = response.json()
+            if not isinstance(links, list) or any(not isinstance(link, dict) for link in links):
+                raise ValueError("Invalid GitHub dependency list")
+            if any(link.get("id") == issue_id for link in links):
+                return True
+            if "next" not in response.links:
+                return False
+            page += 1
 
     def _missing_configuration(self) -> list[str]:
         return [

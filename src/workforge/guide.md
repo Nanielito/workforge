@@ -33,7 +33,8 @@ Use `preview` or `create --dry-run` to guarantee a preview.
 `.workforge/output/plan/items.json`. Check saved references and provider
 state before retrying a failed create. A retry can duplicate items.
 Use `workforge resume-dependencies plan.md --workspace .workforge` to preview
-the saved dependency pairs locally before recovery.
+the saved dependency pairs locally. Run it with `--execute` to reconcile those
+links without creating items. Keep `items.json` to retry failed links.
 
 ## Work on existing items
 
@@ -55,7 +56,8 @@ instead. Use the same workspace and provider across commands.
   `record-documentation-impact` records a local suggestion.
 - Provider reads: `providers test`, `discover`, `status`, `agent-context`,
   and `item-context`. `--save` writes local output where supported.
-- Provider writes: `create` can write as configured above. `update` previews
+- Provider writes: `create` can write as configured above. `resume-dependencies`
+  writes links only with `--execute`. `update` previews
   saved items by default and writes with `--execute`. `complete-task`,
   `claim-item`, `move-item`, and `comment-item` write immediately and can
   also refresh local output. Confirm intent before invoking a write.
