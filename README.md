@@ -165,6 +165,14 @@ Give your agent the item ID, workspace, and source requirement or discovery
 name. The skill uses `workforge item-context` to recover the task and technical
 references, then prepares a small change and records its verification for a PR.
 
+### Review a tracked change
+
+Install the [`review-workforge-item` skill](skills/review-workforge-item/SKILL.md)
+with `npx skills add nanielito/workforge --skill review-workforge-item -a codex`.
+Give the agent the item ID, workspace, saved source or discovery name, and
+Git range. It reviews the diff against the tracked criteria and reports
+findings, supporting evidence, and any checks that remain open.
+
 ### Set up from the terminal
 
 `workforge setup <workspace> --provider <provider> --settings '<json>'`
