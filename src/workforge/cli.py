@@ -14,7 +14,8 @@ from typing import Any
 import typer
 import yaml
 
-from workforge.config import WorkspaceRuntime, load_workspace, save_setup_config, write_local_file
+from workforge.config import WorkspaceRuntime, load_workspace, load_workspace_config, save_setup_config, write_local_file
+from workforge.core.dependencies import load_dependency_pairs
 from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
@@ -150,6 +151,29 @@ def update(
     save: bool = typer.Option(True, "--save/--no-save", help="Refresh status.json and agent-context.md after updating."),
 ) -> None:
     asyncio.run(_update(input_file, workspace, provider, execute, save))
+
+
+@app.command(help="Preview dependency links from saved items without contacting the provider.")
+def resume_dependencies(
+    source: Path = typer.Argument(..., help="Original requirements path or saved output name."),
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    provider: str | None = typer.Option(None, "--provider", "-p", help="Defaults to the workspace provider."),
+) -> None:
+    try:
+        config = load_workspace_config(workspace)
+        selected_provider = provider or config.default_provider
+        pairs = load_dependency_pairs(_output_dir_for(workspace, source) / "items.json", selected_provider)
+    except FileNotFoundError as error:
+        raise typer.BadParameter(f"Required file not found: {error.filename or error}") from None
+    except (OSError, yaml.YAMLError):
+        raise typer.BadParameter("Could not read the workspace or its saved items.") from None
+    except ValueError as error:
+        message = str(error) if type(error) is ValueError else "Invalid workspace configuration."
+        raise typer.BadParameter(message) from None
+    _echo_json([
+        {"provider": selected_provider, "item_id": item.id, "prerequisite_id": prerequisite.id}
+        for item, prerequisite in pairs
+    ])
 
 
 @app.command(help="Find existing provider items and optionally save their references.")
