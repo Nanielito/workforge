@@ -50,6 +50,10 @@ item ID from discovery and the task ID or an unambiguous title from
 `discovered`. For items created from a Markdown file, pass that file path
 instead. Use the same workspace and provider across commands.
 
+For GitHub, `workforge item-context --workspace .workforge --item 61` reads
+the exact issue number without a saved source. Use a saved source for local
+technical references and task updates.
+
 ## Know what a command changes
 
 - Local only: `guide`, `--help`, and `preview`. `init` writes scaffold files.

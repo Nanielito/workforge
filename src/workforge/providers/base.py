@@ -7,6 +7,10 @@ class DependencyError(RuntimeError):
     """Dependency failure whose message is safe to show to the user."""
 
 
+class ItemLookupError(RuntimeError):
+    """Item lookup failure whose message is safe to show to the user."""
+
+
 class PlanningProvider(ABC):
     name: str
     supports_dependencies = False
@@ -31,6 +35,9 @@ class PlanningProvider(ABC):
     @abstractmethod
     async def get_item_status(self, item: CreatedItem) -> ItemStatus:
         raise NotImplementedError
+
+    async def get_item_status_by_id(self, item_id: str) -> ItemStatus:
+        raise ItemLookupError(f"{self.name} requires a saved source for item context.")
 
     @abstractmethod
     async def complete_task(self, item: CreatedItem, task_ref: str) -> ItemStatus:

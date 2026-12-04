@@ -19,7 +19,7 @@ from workforge.core.dependencies import SavedDependencyItem, load_dependency_pai
 from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
-from workforge.providers.base import DependencyError
+from workforge.providers.base import DependencyError, ItemLookupError
 from workforge.providers.registry import build_provider, dependency_preview_note
 from workforge.providers.setup import SETUP_CREDENTIALS, parse_setup_settings
 
@@ -253,13 +253,13 @@ def agent_context(
     asyncio.run(_agent_context(input_file, workspace, provider, save))
 
 
-@app.command("item-context", help="Read focused context for one saved item.")
+@app.command("item-context", help="Read focused context for a saved item or a GitHub issue number.")
 def item_context(
-    input_file: Path,
+    input_file: Path | None = typer.Argument(None, help="Source requirement or saved output name."),
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     item: str = typer.Option(..., "--item", "-i", help="Item title, item ID, or unique title substring."),
     provider: str | None = typer.Option(None, "--provider", "-p"),
-    save: bool = typer.Option(False, "--save", help="Save focused item context under workspace output/<input-name>/items/."),
+    save: bool = typer.Option(False, "--save", help="Save focused context under the workspace output directory."),
 ) -> None:
     asyncio.run(_item_context(input_file, workspace, item, provider, save))
 
@@ -512,13 +512,26 @@ async def _agent_context(input_file: Path, workspace: Path, provider_name: str |
 
 
 async def _item_context(
-    input_file: Path,
+    input_file: Path | None,
     workspace: Path,
     item_ref: str,
     provider_name: str | None,
     save: bool,
 ) -> None:
     runtime = load_workspace(workspace)
+    if input_file is None:
+        selected_provider = provider_name or runtime.config.default_provider
+        try:
+            provider = build_provider(selected_provider, runtime.config.providers.get(selected_provider, {}), runtime.env)
+            status = await provider.get_item_status_by_id(item_ref)
+        except (ItemLookupError, ValueError) as error:
+            raise typer.BadParameter(str(error)) from None
+        output = _build_item_context(status, has_source=False)
+        typer.echo(output)
+        if save:
+            _save_text_path(workspace / "output/item-context/items" / f"{status.provider}-{status.id}.md", output)
+        return
+
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
     status = _find_item_status(statuses, item_ref)
     references = _load_technical_references(runtime, input_file, provider_name)
@@ -810,6 +823,8 @@ def _build_item_context(
     status: ItemStatus,
     references: list[str] | None = None,
     impacts: list[DocumentationImpact] | None = None,
+    *,
+    has_source: bool = True,
 ) -> str:
     total_tasks = len(status.tasks)
     pending_tasks = [task for task in status.tasks if not task.done]
@@ -844,6 +859,10 @@ def _build_item_context(
         lines.extend(_format_task_line(task) for task in completed_tasks)
     else:
         lines.append("- None")
+
+    if not has_source:
+        lines.extend(["", "## Local Source", "", "Use a saved source to include local technical references and update tasks."])
+        return "\n".join(lines).rstrip() + "\n"
 
     lines.extend(
         [

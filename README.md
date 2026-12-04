@@ -333,6 +333,18 @@ workforge item-context workspaces/trello-example/inbox/sample-requirements.md \
   --save
 ```
 
+For a GitHub issue number, omit the source to read the issue directly from the
+workspace's configured repository using its `GITHUB_TOKEN`:
+
+```bash
+workforge item-context --workspace .workforge --item 61
+```
+
+Direct lookup shows issue status and managed tasks. It works without a Project
+number or `items.json`. With `--save`, the Markdown goes under
+`output/item-context/items/`. Provide a saved source to include local technical
+references or update tasks. Jira and Trello still use the source-based form.
+
 Record a local suggestion to review documentation for a saved item:
 
 ```bash
