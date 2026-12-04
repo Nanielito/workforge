@@ -114,8 +114,39 @@ def test_invalid_setup_settings_do_not_create_workspace_or_echo_values(tmp_path:
     assert not workspace.exists()
 
 
+def test_setup_retries_interrupted_scaffold_write_without_leaving_a_partial_file(tmp_path: Path, monkeypatch) -> None:
+    runner = CliRunner()
+    workspace = tmp_path / ".workforge"
+    workspace.mkdir()
+    readme = workspace / "README.md"
+    readme.write_text("Existing workspace documentation\n")
+    env_example = workspace / ".env.example"
+    replace = Path.replace
+
+    def interrupt_before_installing_example(source: Path, target: Path) -> Path:
+        if target == env_example:
+            raise OSError("Interrupted scaffold write")
+        return replace(source, target)
+
+    args = ["setup", str(workspace), "-p", "github", "--settings", json.dumps(SETTINGS["github"])]
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", interrupt_before_installing_example)
+        result = runner.invoke(app, args)
+
+    assert result.exit_code == 1
+    assert not env_example.exists()
+    assert {path.name for path in workspace.iterdir()} == {"README.md", "workforge.yaml", "inbox", "output"}
+    config = (workspace / "workforge.yaml").read_bytes()
+
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert env_example.read_text() == "GITHUB_TOKEN=\n"
+    assert readme.read_text() == "Existing workspace documentation\n"
+    assert (workspace / "workforge.yaml").read_bytes() == config
+
+
 @pytest.mark.parametrize("provider", SETTINGS)
-def test_setup_checks_access_then_previews_without_provider_writes(tmp_path: Path, provider: str, monkeypatch) -> None:
+def test_setup_retries_failed_access_then_previews_without_provider_writes(tmp_path: Path, provider: str, monkeypatch) -> None:
     runner = CliRunner()
     workspace = tmp_path / ".workforge"
     assert runner.invoke(app, ["setup", str(workspace), "-p", provider, "--settings", json.dumps(SETTINGS[provider])]).exit_code == 0
@@ -135,7 +166,9 @@ def test_setup_checks_access_then_previews_without_provider_writes(tmp_path: Pat
             {("GET", "/1/lists/Todo"): {"closed": False}},
         ),
     }[provider]
-    (workspace / ".env").write_text(credentials)
+    env_path = workspace / ".env"
+    env_path.write_text(credentials)
+    config = (workspace / "workforge.yaml").read_bytes()
     requests = []
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -145,6 +178,9 @@ def test_setup_checks_access_then_previews_without_provider_writes(tmp_path: Pat
             payload = json.loads(request.content)
             assert "mutation" not in payload["query"]
             assert payload["variables"] == {"owner": "octocat", "repository": "example", "project": 7}
+        if len(requests) == 1:
+            assert target == next(iter(responses))
+            return httpx.Response(503, json={"message": "example-token"})
         return httpx.Response(200, json=responses[target])
 
     def build_mocked_provider(name, config, env):
@@ -153,7 +189,17 @@ def test_setup_checks_access_then_previews_without_provider_writes(tmp_path: Pat
         return adapter
 
     monkeypatch.setattr("workforge.cli.build_provider", build_mocked_provider)
-    check = runner.invoke(app, ["providers", "test", "-w", str(workspace)])
+    check_command = ["providers", "test", "-w", str(workspace)]
+    failed = runner.invoke(app, check_command)
+    assert failed.exit_code == 0, failed.output
+    result = json.loads(failed.output)
+    assert set(result) == {"provider", "ok", "message"}
+    assert result["provider"] == provider and result["ok"] is False
+    assert "503" in result["message"] and "example-token" not in failed.output
+    assert (workspace / "workforge.yaml").read_bytes() == config
+    assert env_path.read_text() == credentials
+
+    check = runner.invoke(app, check_command)
     assert check.exit_code == 0, check.output
     assert json.loads(check.output)["ok"] is True
     assert "example-token" not in check.output
@@ -162,4 +208,4 @@ def test_setup_checks_access_then_previews_without_provider_writes(tmp_path: Pat
     preview = runner.invoke(app, ["preview", str(requirement), "-w", str(workspace)])
     assert preview.exit_code == 0, preview.output
     assert json.loads(preview.output)[0]["title"] == "Example requirement"
-    assert requests == list(responses)
+    assert requests == [next(iter(responses)), *responses]
