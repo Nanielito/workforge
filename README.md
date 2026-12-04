@@ -523,8 +523,21 @@ The command uses the source name to locate `output/<input-name>/items.json`.
 It validates the saved mapping for the selected provider and prints JSON pairs
 with `provider`, `item_id`, and `prerequisite_id`. Use `--provider` if creation
 used a provider other than the workspace default. The pairs are candidates from
-the saved plan. The command is read-only and link status in the provider is
-unverified.
+the saved plan. Preview performs no provider requests.
+
+After reviewing the pairs, use the same workspace and provider configuration
+that produced the saved items and pass `--execute` to reconcile the links:
+
+```bash
+workforge resume-dependencies requirements.md --workspace .workforge --execute
+```
+
+Execution adds only dependency links between saved items. Each result includes
+`status` (`reconciled` or `failed`), and failed links include an `error` and make
+the command exit with status 1. The command leaves `items.json` intact and
+continues with the remaining pairs if one fails. Correct the reported error
+and rerun the same command to reconcile the plan. Linked pairs are safe to
+revisit, including a Trello link whose backlink was the only step left.
 
 GitHub Projects creates native blocked-by relationships on the underlying
 issues using the workspace token's Issues write access. Jira Cloud creates
