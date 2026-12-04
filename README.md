@@ -177,9 +177,11 @@ The skill prepares a small change and records its verification for a PR.
 
 Install the [`review-workforge-item` skill](skills/review-workforge-item/SKILL.md)
 with `npx skills add nanielito/workforge --skill review-workforge-item -a codex`.
-Give the agent the item ID, workspace, and Git range. Include a saved source
-for local technical references, or use an exact GitHub issue number with
-direct lookup. The skill reports findings, evidence, and checks that remain open.
+Give the agent the item ID, workspace, and either a Git range or GitHub PR
+number. For a PR, the skill reads `workforge pr-context` to review its exact
+head commit and report GitHub checks separately from local tests. Include a
+saved source for local technical references, or use an exact GitHub issue
+number with direct lookup.
 
 ### Run a delivery retrospective
 
