@@ -346,6 +346,20 @@ number or `items.json`. With `--save`, the Markdown goes under
 `output/item-context/items/`. Provide a saved source to include local technical
 references or update tasks. Jira and Trello still use the source-based form.
 
+Read a GitHub pull request and the checks for its current head commit:
+
+```bash
+workforge pr-context --workspace .workforge --pr 95
+```
+
+The JSON includes the PR state, draft and merged flags, base and head refs, and
+the exact `head_sha` used to look up `checks`. Each check includes its name,
+status, and conclusion. An empty `checks` array means GitHub returned no check
+runs for that commit. This command reads check runs; commit statuses and merge
+requirements are outside its output. It uses the GitHub repository and token
+configured in the workspace. For fine-grained tokens, grant Pull requests and
+Checks read access. [GitHub pull request API](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request) · [GitHub check runs API](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference)
+
 Record a local suggestion to review documentation for a saved item:
 
 ```bash

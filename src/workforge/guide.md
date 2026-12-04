@@ -54,12 +54,15 @@ For GitHub, `workforge item-context --workspace .workforge --item 61` reads
 the exact issue number without a saved source. Use a saved source for local
 technical references and task updates.
 
+Use `workforge pr-context --workspace .workforge --pr 95` to read a GitHub
+PR and its head commit's check runs.
+
 ## Know what a command changes
 
 - Local only: `guide`, `--help`, and `preview`. `init` writes scaffold files.
   `record-documentation-impact` records a local suggestion.
 - Provider reads: `providers test`, `discover`, `status`, `agent-context`,
-  and `item-context`. `--save` writes local output where supported.
+  `item-context`, and `pr-context`. `--save` writes local output where supported.
 - Provider writes: `create` can write as configured above. `resume-dependencies`
   writes links only with `--execute`. `update` previews
   saved items by default and writes with `--execute`. `complete-task`,

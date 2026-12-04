@@ -57,6 +57,24 @@ class TaskStatus(BaseModel):
     done: bool = False
 
 
+class PullRequestCheck(BaseModel):
+    name: str
+    status: str
+    conclusion: str | None
+
+
+class PullRequestContext(BaseModel):
+    number: int
+    url: str
+    state: Literal["open", "closed"]
+    draft: bool
+    merged: bool
+    base_ref: str
+    head_ref: str
+    head_sha: str
+    checks: list[PullRequestCheck] = Field(default_factory=list)
+
+
 class ItemStatus(BaseModel):
     provider: str
     id: str

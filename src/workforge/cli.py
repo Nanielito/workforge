@@ -264,6 +264,24 @@ def item_context(
     asyncio.run(_item_context(input_file, workspace, item, provider, save))
 
 
+@app.command(help="Read a GitHub pull request and the checks for its head commit.")
+def pr_context(
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    pr: str = typer.Option(..., "--pr", help="Exact GitHub pull request number."),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+) -> None:
+    try:
+        runtime = load_workspace(workspace)
+        name = provider or runtime.config.default_provider
+        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        context = asyncio.run(adapter.get_pull_request_context(pr))
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
+    except (OSError, ValueError, yaml.YAMLError):
+        raise typer.BadParameter("Could not load the workspace provider for pull request context.") from None
+    _echo_json(context.model_dump())
+
+
 @app.command("record-documentation-impact")
 def record_documentation_impact(
     input_file: Path,

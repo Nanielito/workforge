@@ -4,7 +4,15 @@ from typing import Any
 import httpx
 
 from workforge.core.tasks import split_task_title, task_completion, task_text
-from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
+from workforge.models import (
+    CreatedItem,
+    ItemStatus,
+    ProviderCheck,
+    PullRequestCheck,
+    PullRequestContext,
+    Requirement,
+    TaskStatus,
+)
 from workforge.providers.base import DependencyError, ItemLookupError, PlanningProvider
 
 
@@ -323,13 +331,7 @@ class GitHubProvider(PlanningProvider):
     async def get_item_status_by_id(self, item_id: str) -> ItemStatus:
         if not re.fullmatch(r"[1-9][0-9]*", item_id):
             raise ItemLookupError("Use a positive GitHub issue number.")
-        if missing := self._missing_configuration(require_project=False):
-            raise ItemLookupError(f"Missing configuration: {', '.join(missing)}")
-        if any(
-            not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", value) or value in (".", "..")
-            for value in (self.owner, self.repository)
-        ):
-            raise ItemLookupError("Invalid GitHub repository configuration. Check owner and repository.")
+        self._require_repository_lookup_configuration()
 
         try:
             async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
@@ -346,6 +348,56 @@ class GitHubProvider(PlanningProvider):
             raise ItemLookupError("GitHub issue lookup failed. Check network access.") from None
         except (ValueError, TypeError, AttributeError):
             raise ItemLookupError("GitHub returned an invalid issue response.") from None
+
+    def _require_repository_lookup_configuration(self) -> None:
+        if missing := self._missing_configuration(require_project=False):
+            raise ItemLookupError(f"Missing configuration: {', '.join(missing)}")
+        if any(
+            not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", value) or value in (".", "..")
+            for value in (self.owner, self.repository)
+        ):
+            raise ItemLookupError("Invalid GitHub repository configuration. Check owner and repository.")
+
+    async def get_pull_request_context(self, number: str) -> PullRequestContext:
+        if not re.fullmatch(r"[1-9][0-9]*", number):
+            raise ItemLookupError("Use a positive GitHub pull request number.")
+        self._require_repository_lookup_configuration()
+        repo_url = f"https://api.github.com/repos/{self.owner}/{self.repository}"
+        headers = self._rest_headers()
+        step = "pull request"
+        try:
+            async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+                response = await client.get(f"{repo_url}/pulls/{number}", headers=headers)
+                response.raise_for_status()
+                pull = response.json()
+                context = PullRequestContext.model_validate({
+                    "number": pull["number"], "url": pull["html_url"], "state": pull["state"],
+                    "draft": pull["draft"], "merged": pull["merged"], "base_ref": pull["base"]["ref"],
+                    "head_ref": pull["head"]["ref"], "head_sha": pull["head"]["sha"],
+                }, strict=True)
+                if str(context.number) != number or not re.fullmatch(r"[0-9a-f]{40}", context.head_sha):
+                    raise ValueError("Invalid pull request identity")
+
+                step = "check runs"
+                url = f"{repo_url}/commits/{context.head_sha}/check-runs"
+                page = 1
+                while True:
+                    response = await client.get(url, headers=headers, params={"page": page, "per_page": 100})
+                    response.raise_for_status()
+                    runs = response.json()["check_runs"]
+                    if not isinstance(runs, list):
+                        raise ValueError("Invalid check runs list")
+                    context.checks.extend(PullRequestCheck.model_validate(run, strict=True) for run in runs)
+                    if "next" not in response.links:
+                        return context
+                    page += 1
+        except httpx.HTTPStatusError as error:
+            status = error.response.status_code
+            raise ItemLookupError(f"GitHub {step} lookup failed (HTTP {status}). Check repository and token access.") from None
+        except httpx.RequestError:
+            raise ItemLookupError(f"GitHub {step} lookup failed. Check network access.") from None
+        except (ValueError, KeyError, TypeError):
+            raise ItemLookupError(f"GitHub returned invalid {step} data.") from None
 
     async def update_requirement_tasks(self, item: CreatedItem, requirement: Requirement) -> ItemStatus:
         self._require_configuration()
