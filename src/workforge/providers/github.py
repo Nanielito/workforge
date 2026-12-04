@@ -5,7 +5,7 @@ import httpx
 
 from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
-from workforge.providers.base import DependencyError, PlanningProvider
+from workforge.providers.base import DependencyError, ItemLookupError, PlanningProvider
 
 
 _CHECK_QUERY = """
@@ -245,20 +245,18 @@ class GitHubProvider(PlanningProvider):
                 return False
             page += 1
 
-    def _missing_configuration(self) -> list[str]:
-        return [
-            name
-            for name, value in {
-                "GITHUB_TOKEN": self.token,
-                "providers.github.owner": self.owner,
-                "providers.github.repository": self.repository,
-                "providers.github.project_number": self.project_number,
-            }.items()
-            if value in (None, "")
-        ]
+    def _missing_configuration(self, *, require_project: bool) -> list[str]:
+        settings = {
+            "GITHUB_TOKEN": self.token,
+            "providers.github.owner": self.owner,
+            "providers.github.repository": self.repository,
+        }
+        if require_project:
+            settings["providers.github.project_number"] = self.project_number
+        return [name for name, value in settings.items() if value in (None, "")]
 
     def _configuration_error(self) -> str | None:
-        if missing := self._missing_configuration():
+        if missing := self._missing_configuration(require_project=True):
             return f"Missing configuration: {', '.join(missing)}"
         if isinstance(self.project_number, bool) or not isinstance(self.project_number, int) or self.project_number < 1:
             return "providers.github.project_number must be a positive integer."
@@ -321,6 +319,33 @@ class GitHubProvider(PlanningProvider):
             issue = await self._get_issue(client, item.id)
 
         return self._item_status_from_issue(issue, item)
+
+    async def get_item_status_by_id(self, item_id: str) -> ItemStatus:
+        if not re.fullmatch(r"[1-9][0-9]*", item_id):
+            raise ItemLookupError("Use a positive GitHub issue number.")
+        if missing := self._missing_configuration(require_project=False):
+            raise ItemLookupError(f"Missing configuration: {', '.join(missing)}")
+        if any(
+            not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", value) or value in (".", "..")
+            for value in (self.owner, self.repository)
+        ):
+            raise ItemLookupError("Invalid GitHub repository configuration. Check owner and repository.")
+
+        try:
+            async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+                issue = await self._get_issue(client, item_id)
+            if not isinstance(issue, dict) or str(issue.get("number")) != item_id:
+                raise ValueError("Invalid issue number in response")
+            if "pull_request" in issue:
+                raise ItemLookupError("That GitHub number refers to a pull request. Provide an issue number.")
+            return self._item_status_from_issue(issue, CreatedItem(provider=self.name, id=item_id, title=""))
+        except httpx.HTTPStatusError as error:
+            status = error.response.status_code
+            raise ItemLookupError(f"GitHub issue lookup failed (HTTP {status}). Check the issue number and token access.") from None
+        except httpx.RequestError:
+            raise ItemLookupError("GitHub issue lookup failed. Check network access.") from None
+        except (ValueError, TypeError, AttributeError):
+            raise ItemLookupError("GitHub returned an invalid issue response.") from None
 
     async def update_requirement_tasks(self, item: CreatedItem, requirement: Requirement) -> ItemStatus:
         self._require_configuration()
