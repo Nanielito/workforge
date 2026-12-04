@@ -29,6 +29,7 @@ Supporting references remain in English:
 
 - [Distribution and release guide](distribution.md)
 - [WorkForge setup skill design](setup-workforge-skill-design.md)
+- [WorkForge skill authoring checklist](skill-authoring.md)
 - [GitHub provider design](github-provider-design.md)
 - [Jira provider design](jira-provider-design.md)
 - [Trello provider design](trello-provider-design.md)
