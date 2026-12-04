@@ -138,20 +138,6 @@ Codex, you can invoke `$setup-workforge` explicitly. The skill checks for a
 compatible CLI when you invoke it. Installing the CLI requires Python 3.11 or
 newer.
 
-### Draft requirements from technical documentation
-
-Install the [`requirements-from-docs` skill](skills/requirements-from-docs/SKILL.md)
-from the project you want to review:
-
-```bash
-npx skills add nanielito/workforge --skill requirements-from-docs -a codex
-```
-
-Ask your agent to review a technical document or section against the code and
-tests. It drafts missing implementation or verification work with source
-references and acceptance checks, then runs `workforge preview`. Questions
-about ambiguous or conflicting requirements stay in the review report.
-
 ### Set up from the terminal
 
 `workforge setup <workspace> --provider <provider> --settings '<json>'`
