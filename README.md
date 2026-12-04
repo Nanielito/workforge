@@ -168,17 +168,18 @@ to work on a single tracked task:
 npx skills add nanielito/workforge --skill implement-workforge-item -a codex
 ```
 
-Give your agent the item ID, workspace, and source requirement or discovery
-name. The skill uses `workforge item-context` to recover the task and technical
-references, then prepares a small change and records its verification for a PR.
+Give your agent the item ID and workspace. Include a source requirement or
+discovery name for local technical references and task updates. With a CLI that
+supports direct GitHub lookup, an exact issue number is enough to read the tasks.
+The skill prepares a small change and records its verification for a PR.
 
 ### Review a tracked change
 
 Install the [`review-workforge-item` skill](skills/review-workforge-item/SKILL.md)
 with `npx skills add nanielito/workforge --skill review-workforge-item -a codex`.
-Give the agent the item ID, workspace, saved source or discovery name, and
-Git range. It reviews the diff against the tracked criteria and reports
-findings, supporting evidence, and any checks that remain open.
+Give the agent the item ID, workspace, and Git range. Include a saved source
+for local technical references, or use an exact GitHub issue number with
+direct lookup. The skill reports findings, evidence, and checks that remain open.
 
 ### Run a delivery retrospective
 
