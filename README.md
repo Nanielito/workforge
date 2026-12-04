@@ -254,6 +254,14 @@ Save preview output next to the workspace:
 workforge preview workspaces/trello-example/inbox/sample-requirements.md --workspace workspaces/trello-example --save
 ```
 
+Show a publication preview with the destination, titles, tasks, and the
+local path a saved execution would write. The dry run keeps its JSON output
+unless you pass `--summary`.
+
+```bash
+workforge create workspaces/trello-example/inbox/sample-requirements.md --workspace workspaces/trello-example --provider trello --dry-run --summary
+```
+
 Create provider items:
 
 ```bash

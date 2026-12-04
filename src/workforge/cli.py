@@ -20,7 +20,7 @@ from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
 from workforge.providers.base import DependencyError, ItemLookupError
-from workforge.providers.registry import build_provider, dependency_preview_note
+from workforge.providers.registry import build_provider, dependency_preview_note, describe_destination
 from workforge.providers.setup import SETUP_CREDENTIALS, parse_setup_settings
 
 app = typer.Typer(no_args_is_help=True, help="Manage planning items. Run 'workforge guide' for example workflows.")
@@ -121,11 +121,30 @@ def _preview_requirements(
     requirements: list[Requirement],
     provider_name: str,
     save: bool,
+    *,
+    summary: bool = False,
 ) -> None:
     if any(item.depends_on for item in requirements) and (note := dependency_preview_note(provider_name)):
         typer.echo(note, err=True)
     output = [item.model_dump() for item in requirements]
-    _echo_json(output)
+    if summary:
+        try:
+            destination = describe_destination(provider_name, runtime.config.providers.get(provider_name, {}))
+        except ValueError as error:
+            raise typer.BadParameter(str(error), param_hint="--provider") from None
+        items_path = _output_dir_for(runtime.path, input_file) / "items.json"
+        typer.echo(f"Destination: {destination}")
+        typer.echo(f"Local output with --execute --save: {items_path}")
+        if not requirements:
+            typer.echo("No requirements to publish.")
+        for requirement in requirements:
+            typer.echo(f"\n## {requirement.title}")
+            for task in requirement.tasks:
+                typer.echo(f"- [{'x' if task.done else ' '}] {task.title}")
+            for reference in requirement.technical_references:
+                typer.echo(f"Technical reference: {reference}")
+    else:
+        _echo_json(output)
     if save:
         _save_output(runtime.path, input_file, "preview.json", output)
 
@@ -138,8 +157,11 @@ def create(
     dry_run: bool = typer.Option(False, "--dry-run"),
     execute: bool = typer.Option(False, "--execute", help="Create external provider items even when workspace dry_run is true."),
     save: bool = typer.Option(False, "--save", help="Save output under workspace output/<input-name>/."),
+    summary: bool = typer.Option(False, "--summary", help="Show a publication summary with --dry-run."),
 ) -> None:
-    asyncio.run(_create(input_file, workspace, provider, dry_run, execute, save))
+    if summary and (not dry_run or execute):
+        raise typer.BadParameter("Use --dry-run without --execute.", param_hint="--summary")
+    asyncio.run(_create(input_file, workspace, provider, dry_run, execute, save, summary=summary))
 
 
 @app.command(help="Preview or synchronize tasks on existing items.")
@@ -385,6 +407,8 @@ async def _create(
     dry_run: bool,
     execute: bool,
     save: bool,
+    *,
+    summary: bool = False,
 ) -> None:
     runtime = load_workspace(workspace)
     config = runtime.config
@@ -392,7 +416,7 @@ async def _create(
     selected_provider = provider_name or config.default_provider
 
     if dry_run or (config.defaults.dry_run and not execute):
-        _preview_requirements(input_file, runtime, requirements, selected_provider, save)
+        _preview_requirements(input_file, runtime, requirements, selected_provider, save, summary=summary)
         return
 
     provider_config = config.providers.get(selected_provider, {})
