@@ -152,6 +152,19 @@ tests. It drafts missing implementation or verification work with source
 references and acceptance checks, then runs `workforge preview`. Questions
 about ambiguous or conflicting requirements stay in the review report.
 
+### Implement a tracked item
+
+Install the [`implement-workforge-item` skill](skills/implement-workforge-item/SKILL.md)
+to work on a single tracked task:
+
+```bash
+npx skills add nanielito/workforge --skill implement-workforge-item -a codex
+```
+
+Give your agent the item ID, workspace, and source requirement or discovery
+name. The skill uses `workforge item-context` to recover the task and technical
+references, then prepares a small change and records its verification for a PR.
+
 ### Set up from the terminal
 
 `workforge setup <workspace> --provider <provider> --settings '<json>'`
