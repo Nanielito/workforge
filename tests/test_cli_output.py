@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from rich.text import Text
 from typer.testing import CliRunner
 
 from workforge.cli import _output_dir_for, _output_ref_for, _save_output, app
@@ -94,7 +95,7 @@ def test_create_summary_requires_dry_run_without_execute(extra_flags) -> None:
     result = CliRunner().invoke(app, ["create", "requirements.md", "-w", ".", "--summary", *extra_flags])
 
     assert result.exit_code == 2
-    assert "Use --dry-run without --execute." in result.output
+    assert "Use --dry-run without --execute." in Text.from_ansi(result.stderr).plain
 
 
 @pytest.mark.parametrize("link_error", [None, RuntimeError("sensitive provider response"), DependencyError("Check Issues write access.")])
