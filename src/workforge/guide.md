@@ -32,6 +32,8 @@ Use `preview` or `create --dry-run` to guarantee a preview.
 `create --execute --save` saves provider references as
 `.workforge/output/plan/items.json`. Check saved references and provider
 state before retrying a failed create. A retry can duplicate items.
+Use `workforge resume-dependencies plan.md --workspace .workforge` to preview
+the saved dependency pairs locally before recovery.
 
 ## Work on existing items
 

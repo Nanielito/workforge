@@ -1,7 +1,7 @@
 from collections.abc import Iterable
-from graphlib import CycleError, TopologicalSorter
 
 from workforge.config import WorkspaceConfig
+from workforge.core.dependencies import validate_dependency_references
 from workforge.core.tasks import split_task_title
 from workforge.models import Priority, Requirement, WorkTask
 
@@ -21,24 +21,7 @@ META_PREFIXES = {
 def parse_markdown_requirements(content: str, config: WorkspaceConfig) -> list[Requirement]:
     sections = _split_h2_sections(content)
     requirements = [_parse_section(title, lines, config) for title, lines in sections]
-    ids: dict[str, Requirement] = {}
-    for requirement in requirements:
-        ref = requirement.requirement_id
-        if ref is None:
-            continue
-        if ref in ids:
-            raise ValueError(f"Duplicate requirement ID: {ref}")
-        ids[ref] = requirement
-    for requirement in requirements:
-        for dependency in requirement.depends_on:
-            if dependency == requirement.requirement_id:
-                raise ValueError(f"{requirement.title} cannot depend on itself")
-            if dependency not in ids:
-                raise ValueError(f"{requirement.title} depends on unknown requirement ID: {dependency}")
-    try:
-        TopologicalSorter({ref: requirement.depends_on for ref, requirement in ids.items()}).prepare()
-    except CycleError as exc:
-        raise ValueError(f"Dependency cycle: {' -> '.join(exc.args[1])}") from None
+    validate_dependency_references(requirements)
     return requirements
 
 
