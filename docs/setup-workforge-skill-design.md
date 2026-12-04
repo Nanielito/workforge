@@ -63,6 +63,9 @@ destination, status mapping, or credential. Validate inputs before saving and
 replace each local file atomically. If setup stops partway through or the
 connection test fails, report the step that failed and keep the workspace
 resumable. Report setup as complete only after both checks pass.
+Retry setup with the same workspace to fill any missing scaffold files. A
+provider check with `ok: false` leaves setup pending. Retry the check before
+running preview.
 
 ## Verification
 

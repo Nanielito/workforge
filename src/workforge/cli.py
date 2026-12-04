@@ -14,7 +14,7 @@ from typing import Any
 import typer
 import yaml
 
-from workforge.config import WorkspaceRuntime, load_workspace, save_setup_config
+from workforge.config import WorkspaceRuntime, load_workspace, save_setup_config, write_local_file
 from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
@@ -852,7 +852,7 @@ def _init_workspace(
         if path.exists() and not force:
             continue
 
-        path.write_text(content)
+        write_local_file(path, content)
         created.append(path)
 
     return created
