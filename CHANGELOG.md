@@ -1,3 +1,27 @@
+## [3.2.0] - 2026-12-04
+
+### 🚀 Features
+
+- *(skills)* Draft WorkForge requirements from technical docs
+- *(skills)* Draft WorkForge requirements from technical docs
+- *(skills)* Implement one tracked WorkForge task
+- *(cli)* Preview saved dependency recovery links
+- *(cli)* Reconcile saved dependency links on retry
+- *(skills)* Publish approved WorkForge requirements
+- *(skills)* Review changes against tracked WorkForge criteria
+- *(skills)* Turn delivery retrospectives into follow-ups
+- *(github)* Read item context directly by issue number
+- *(github)* Read pull request context and head checks
+
+### 🐛 Bug Fixes
+
+- *(skills)* Keep workspace setup resumable after failures
+- *(skills)* Use direct GitHub item context
+- *(skills)* Review the exact GitHub pull request revision
+
+### ⚡ Performance
+
+- *(skills)* Reduce redundant work in skill workflows
 ## [3.1.0] - 2026-12-03
 
 ### 🚀 Features
@@ -18,6 +42,10 @@
 - *(skills)* Define the WorkForge setup workflow
 - *(skills)* Add provider destination setup guides
 - *(skills)* Document setup skill installation
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.1.0
 ## [3.0.0] - 2026-12-02
 
 ### 🚀 Features
