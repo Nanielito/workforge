@@ -180,6 +180,14 @@ Give the agent the item ID, workspace, saved source or discovery name, and
 Git range. It reviews the diff against the tracked criteria and reports
 findings, supporting evidence, and any checks that remain open.
 
+### Run a delivery retrospective
+
+Install the [`retrospect-workforge-delivery` skill](skills/retrospect-workforge-delivery/SKILL.md)
+with `npx skills add nanielito/workforge --skill retrospect-workforge-delivery -a codex`.
+Give the facilitator a completed ticket or PR and the evidence you want it to
+review. It records what to keep, separates observations from hypotheses, and
+previews any concrete follow-up requirements locally.
+
 ### Set up from the terminal
 
 `workforge setup <workspace> --provider <provider> --settings '<json>'`
