@@ -152,6 +152,13 @@ tests. It drafts missing implementation or verification work with source
 references and acceptance checks, then runs `workforge preview`. Questions
 about ambiguous or conflicting requirements stay in the review report.
 
+### Publish an approved requirements draft
+
+Install the [`publish-workforge-requirements` skill](skills/publish-workforge-requirements/SKILL.md)
+with `npx skills add nanielito/workforge --skill publish-workforge-requirements -a codex`.
+Give the agent the draft and workspace. It shows what would be created and where,
+then waits for approval before publishing and saving item references.
+
 ### Implement a tracked item
 
 Install the [`implement-workforge-item` skill](skills/implement-workforge-item/SKILL.md)
