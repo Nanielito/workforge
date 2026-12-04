@@ -29,6 +29,8 @@ workforge create .workforge/inbox/plan.md --workspace .workforge --execute --sav
 With the default `defaults.dry_run: true`, `create` previews unless given
 `--execute`. With `dry_run: false`, it writes to the provider by default.
 Use `preview` or `create --dry-run` to guarantee a preview.
+Use `create --dry-run --summary` to show the destination, titles, tasks,
+and the local path that a saved publication would write.
 `create --execute --save` saves provider references as
 `.workforge/output/plan/items.json`. Check saved references and provider
 state before retrying a failed create. A retry can duplicate items.

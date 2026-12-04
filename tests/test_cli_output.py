@@ -48,6 +48,55 @@ def test_trello_dependency_preview_keeps_json_provider_neutral(tmp_path: Path) -
     assert not github.stderr
 
 
+@pytest.mark.parametrize(
+    ("provider", "settings", "destination"),
+    [
+        (
+            "github", {"owner": "example", "repository": "demo", "project_number": 2},
+            "GitHub repository example/demo, Project v2 #2",
+        ),
+        (
+            "jira", {"site_url": "https://user:site-secret@example.atlassian.net:8443", "project_key": "DEMO"},
+            "Jira project DEMO on example.atlassian.net:8443",
+        ),
+        ("trello", {"list_id": "demo-list"}, "Trello list demo-list"),
+    ],
+)
+def test_create_dry_run_summary_describes_publication(tmp_path, monkeypatch, provider, settings, destination) -> None:
+    config = {
+        "name": "demo",
+        "default_provider": "trello",
+        "providers": {provider: settings},
+        "defaults": {"dry_run": False},
+    }
+    (tmp_path / "workforge.yaml").write_text(json.dumps(config))
+    source = tmp_path / "requirements.md"
+    source.write_text("## Local demo\nTechnical reference: README.md\n- Write a quickstart\n")
+
+    def unexpected_provider(*args):
+        pytest.fail("A summary should not build the provider")
+
+    monkeypatch.setattr("workforge.cli.build_provider", unexpected_provider)
+    result = CliRunner().invoke(
+        app, ["create", str(source), "-w", str(tmp_path), "--provider", provider, "--dry-run", "--summary"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert f"Destination: {destination}" in result.stdout
+    assert f"Local output with --execute --save: {tmp_path / 'output/requirements/items.json'}" in result.stdout
+    assert "## Local demo\n- [ ] Write a quickstart\nTechnical reference: README.md" in result.stdout
+    assert "site-secret" not in result.output
+    assert not (tmp_path / "output").exists()
+
+
+@pytest.mark.parametrize("extra_flags", [[], ["--dry-run", "--execute"]])
+def test_create_summary_requires_dry_run_without_execute(extra_flags) -> None:
+    result = CliRunner().invoke(app, ["create", "requirements.md", "-w", ".", "--summary", *extra_flags])
+
+    assert result.exit_code == 2
+    assert "Use --dry-run without --execute." in result.output
+
+
 @pytest.mark.parametrize("link_error", [None, RuntimeError("sensitive provider response"), DependencyError("Check Issues write access.")])
 def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, link_error) -> None:
     (tmp_path / "workforge.yaml").write_text("name: dependencies\n")
