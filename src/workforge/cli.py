@@ -15,7 +15,7 @@ import typer
 import yaml
 
 from workforge.config import WorkspaceRuntime, load_workspace, load_workspace_config, save_setup_config, write_local_file
-from workforge.core.dependencies import load_dependency_pairs
+from workforge.core.dependencies import SavedDependencyItem, load_dependency_pairs
 from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
@@ -153,11 +153,12 @@ def update(
     asyncio.run(_update(input_file, workspace, provider, execute, save))
 
 
-@app.command(help="Preview dependency links from saved items without contacting the provider.")
+@app.command(help="Preview or reconcile dependency links between saved provider items.")
 def resume_dependencies(
     source: Path = typer.Argument(..., help="Original requirements path or saved output name."),
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     provider: str | None = typer.Option(None, "--provider", "-p", help="Defaults to the workspace provider."),
+    execute: bool = typer.Option(False, "--execute", help="Reconcile links in the provider without creating items."),
 ) -> None:
     try:
         config = load_workspace_config(workspace)
@@ -170,10 +171,45 @@ def resume_dependencies(
     except ValueError as error:
         message = str(error) if type(error) is ValueError else "Invalid workspace configuration."
         raise typer.BadParameter(message) from None
-    _echo_json([
+    preview = [
         {"provider": selected_provider, "item_id": item.id, "prerequisite_id": prerequisite.id}
         for item, prerequisite in pairs
-    ])
+    ]
+    if not execute or not pairs:
+        _echo_json(preview)
+        return
+    asyncio.run(_resume_dependencies(workspace, selected_provider, pairs, preview))
+
+
+async def _resume_dependencies(
+    workspace: Path,
+    provider_name: str,
+    pairs: list[tuple[SavedDependencyItem, SavedDependencyItem]],
+    results: list[dict[str, str]],
+) -> None:
+    try:
+        runtime = load_workspace(workspace)
+        provider = build_provider(provider_name, runtime.config.providers.get(provider_name, {}), runtime.env)
+    except (OSError, ValueError, yaml.YAMLError):
+        raise typer.BadParameter("Could not load the workspace provider for dependency recovery.") from None
+    if not provider.supports_dependencies:
+        raise typer.BadParameter(f"{provider_name} does not support dependency synchronization.")
+
+    failed = False
+    for (item, prerequisite), result in zip(pairs, results):
+        try:
+            await provider.add_dependency(item, prerequisite)
+        except Exception as error:
+            failed = True
+            result["status"] = "failed"
+            result["error"] = str(error) if isinstance(error, DependencyError) else "Provider could not reconcile this link."
+        else:
+            result["status"] = "reconciled"
+
+    _echo_json(results)
+    if failed:
+        typer.echo("Some dependency links failed. After correcting the errors, rerun this command with --execute.", err=True)
+        raise typer.Exit(1)
 
 
 @app.command(help="Find existing provider items and optionally save their references.")
