@@ -512,8 +512,19 @@ dependencies requires provider synchronization support. WorkForge creates all
 items before linking them, so references can point to later sections.
 With `--save`, `items.json` records the Markdown requirement IDs and intended
 dependencies alongside the provider item IDs. If linking fails, this file
-still lists the created items. Check the provider before retrying, since
-running `create` again can create duplicates.
+still lists the created items. Preview the saved links before deciding how to
+recover. Running `create` again can create duplicates.
+
+```bash
+workforge resume-dependencies requirements.md --workspace .workforge
+```
+
+The command uses the source name to locate `output/<input-name>/items.json`.
+It validates the saved mapping for the selected provider and prints JSON pairs
+with `provider`, `item_id`, and `prerequisite_id`. Use `--provider` if creation
+used a provider other than the workspace default. The pairs are candidates from
+the saved plan. The command is read-only and link status in the provider is
+unverified.
 
 GitHub Projects creates native blocked-by relationships on the underlying
 issues using the workspace token's Issues write access. Jira Cloud creates
