@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement
+from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, Requirement
 
 
 class DependencyError(RuntimeError):
@@ -8,7 +8,7 @@ class DependencyError(RuntimeError):
 
 
 class ItemLookupError(RuntimeError):
-    """Item lookup failure whose message is safe to show to the user."""
+    """Provider lookup failure whose message is safe to show to the user."""
 
 
 class PlanningProvider(ABC):
@@ -38,6 +38,9 @@ class PlanningProvider(ABC):
 
     async def get_item_status_by_id(self, item_id: str) -> ItemStatus:
         raise ItemLookupError(f"{self.name} requires a saved source for item context.")
+
+    async def get_pull_request_context(self, number: str) -> PullRequestContext:
+        raise ItemLookupError(f"{self.name} does not support pull request context.")
 
     @abstractmethod
     async def complete_task(self, item: CreatedItem, task_ref: str) -> ItemStatus:

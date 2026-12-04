@@ -1,0 +1,128 @@
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+from typer.testing import CliRunner
+
+from workforge.cli import app
+from workforge.providers.github import GitHubProvider
+
+
+SHA = "a" * 40
+PULL_PATH = "/repos/owner/sample/pulls/95"
+CHECKS_PATH = f"/repos/owner/sample/commits/{SHA}/check-runs"
+PULL = {
+    "number": 95, "html_url": "https://github.com/owner/sample/pull/95",
+    "state": "open", "draft": False, "merged": False,
+    "base": {"ref": "main"}, "head": {"ref": "feature/example", "sha": SHA},
+}
+
+
+@pytest.fixture
+def workspace(tmp_path: Path, monkeypatch) -> Path:
+    (tmp_path / "workforge.yaml").write_text(
+        "name: checks\ndefault_provider: github\nproviders:\n  github:\n    owner: owner\n    repository: sample\n"
+    )
+    (tmp_path / ".env").write_text("GITHUB_TOKEN=workspace-example-token\n")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("GITHUB_TOKEN", "process-example-token")
+    return tmp_path
+
+
+def test_pr_context_reads_paginated_checks_for_the_head_sha(workspace: Path, monkeypatch) -> None:
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.host == "api.github.com"
+        assert request.headers["Authorization"] == "Bearer workspace-example-token"
+        path, page = request.url.path, request.url.params.get("page")
+        requests.append((path, page))
+        if path == PULL_PATH:
+            return httpx.Response(200, json=PULL)
+        assert path == CHECKS_PATH
+        assert request.url.params["per_page"] == "100"
+        if page == "1":
+            return httpx.Response(
+                200,
+                json={"check_runs": [
+                    {"name": "Tests", "status": "completed", "conclusion": "success"},
+                    {"name": "Lint", "status": "completed", "conclusion": "failure"},
+                ]},
+                headers={"Link": f'<https://api.github.com{path}?page=2&per_page=100>; rel="next"'},
+            )
+        assert page == "2"
+        return httpx.Response(200, json={"check_runs": [{"name": "Build", "status": "queued", "conclusion": None}]})
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=httpx.MockTransport(respond)
+    ))
+    result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95"])
+
+    assert result.exit_code == 0, result.output
+    assert requests == [(PULL_PATH, None), (CHECKS_PATH, "1"), (CHECKS_PATH, "2")]
+    assert json.loads(result.stdout) == {
+        "number": 95, "url": PULL["html_url"], "state": "open", "draft": False, "merged": False,
+        "base_ref": "main", "head_ref": "feature/example", "head_sha": SHA,
+        "checks": [
+            {"name": "Tests", "status": "completed", "conclusion": "success"},
+            {"name": "Lint", "status": "completed", "conclusion": "failure"},
+            {"name": "Build", "status": "queued", "conclusion": None},
+        ],
+    }
+    assert not (workspace / "output").exists()
+
+
+@pytest.mark.parametrize(
+    ("status", "payload", "message"),
+    [
+        (200, {"check_runs": []}, None),
+        (403, {"message": "workspace-example-token"}, "HTTP 403"),
+        (200, {"check_runs": {}}, "invalid check runs data"),
+    ],
+)
+def test_pr_context_preserves_empty_checks_and_reports_safe_errors(
+    workspace: Path, monkeypatch, status: int, payload: dict, message: str | None
+) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == PULL_PATH:
+            return httpx.Response(200, json=PULL)
+        assert request.url.path == CHECKS_PATH
+        return httpx.Response(status, json=payload)
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=httpx.MockTransport(respond)
+    ))
+    result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95"])
+
+    if message is None:
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)["checks"] == []
+    else:
+        assert result.exit_code == 2
+        assert message in result.stderr
+        assert "workspace-example-token" not in result.output
+        assert result.stdout == ""
+
+
+def test_pr_context_validates_head_sha_before_querying_checks(workspace: Path, monkeypatch) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == PULL_PATH
+        return httpx.Response(200, json=PULL | {"head": {"ref": "feature/example", "sha": "main"}})
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=httpx.MockTransport(respond)
+    ))
+    result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95"])
+
+    assert result.exit_code == 2
+    assert "invalid pull request data" in result.stderr
+
+
+@pytest.mark.parametrize("provider", ["jira", "trello"])
+def test_pr_context_rejects_unsupported_providers(workspace: Path, provider: str) -> None:
+    result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95", "-p", provider])
+
+    assert result.exit_code == 2
+    assert f"{provider} does not support pull request context" in result.stderr
