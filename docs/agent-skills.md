@@ -30,8 +30,10 @@ newer.
 To update an existing installation, ask `$setup-workforge` to update WorkForge
 and its skills. The agent upgrades the CLI with the original installer and
 refreshes the WorkForge skills already installed for that agent, in their
-existing project or global scope, from the matching release tag. If a skill
-refresh fails, the agent reports how to retry it at the same tag. Running
+existing project or global scope, from the matching release tag. It also lists
+skills from that tag that are missing in the selected scope and offers to
+install the ones you choose. If an installation or refresh fails, the agent
+reports how to retry it at the same tag. Running
 `uv tool upgrade workforge` or `pipx upgrade workforge` directly upgrades the CLI
 only.
 
