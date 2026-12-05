@@ -1,5 +1,7 @@
 # WorkForge
 
+[![PyPI version](https://img.shields.io/pypi/v/workforge)](https://pypi.org/project/workforge/)
+
 WorkForge turns raw work inputs into structured planning items, then sends them
 to planning providers such as Trello, GitHub Projects, and Jira Cloud.
 
@@ -199,6 +201,14 @@ Install the [`publish-workforge-requirements` skill](skills/publish-workforge-re
 with `npx skills add nanielito/workforge --skill publish-workforge-requirements -a codex`.
 Give the agent the draft and workspace. It shows what would be created and where,
 then waits for approval before publishing and saving item references.
+
+### Plan parallel work
+
+Install the [`plan-workforge-items` skill](skills/plan-workforge-items/SKILL.md)
+with `npx skills add nanielito/workforge --skill plan-workforge-items -a codex`.
+Give the agent a requirements file or saved item set and its workspace.
+It explains which items can start, which are waiting on prerequisites, and
+where independent work could use separate worktrees.
 
 ### Implement a tracked item
 
