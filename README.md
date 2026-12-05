@@ -29,9 +29,13 @@ EOF
 workforge preview .workforge/inbox/requirements.md --workspace .workforge
 ```
 
-The preview prints the parsed requirements and tasks. It needs no provider
-credentials and creates no external items. Add the paths printed by
-`workforge init` to your project's `.gitignore`.
+`workforge init` and `workforge preview` run locally without provider
+credentials. The `--provider trello` flag sets the workspace's default
+provider. The preview prints the parsed requirements and tasks, and you can
+save them locally with `--save`. Publishing, reading remote items, and
+syncing changes require a configured provider connection.
+
+Add the paths printed by `workforge init` to your project's `.gitignore`.
 
 For publication, see [terminal setup](#set-up-from-the-terminal) or use the
 [`setup-workforge` skill](https://github.com/Nanielito/workforge/blob/main/docs/agent-skills.md#set-up-with-a-coding-agent)
