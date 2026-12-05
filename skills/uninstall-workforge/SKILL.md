@@ -1,0 +1,11 @@
+---
+name: uninstall-workforge
+description: Inventory and remove approved WorkForge skills or its persistent CLI. Use when asked to uninstall WorkForge from a project or an agent.
+---
+
+# Uninstall WorkForge
+
+1. Inventory only the requested project or global scope and agent. Use `npx skills list` for installer-managed skills, adding `--global` for global inventory. Identify WorkForge copies by source. For manual copies, check the agent's skill directory and verify each candidate's origin and local edits. If the user wants the CLI removed, resolve its executable and confirm ownership using `uv tool list` and `uv tool dir --bin`, or `pipx list` and its exposed app path. An `uvx`-only invocation has no persistent CLI to remove. Ask when ownership or scope is unclear.
+2. Show the specific skills with their paths and scope, plus the CLI path and owning installer if requested. Explain when removing the persistent CLI affects other projects. Wait for explicit approval of those components and scopes. If the installation changes before removal, show the revised plan and wait for fresh approval.
+3. Remove only approved components. Use `npx skills remove <skill-name>` for installer-managed copies at the approved project or global scope. Use an agent filter for an agent-specific copy. If the copy is shared, include that fact in the plan and require approval of shared removal before running without an agent filter. Ask before removing a name with ambiguous origin. For manual copies, remove only the exact approved paths and ask before removing edited or tracked files. Remove the CLI with its owning installer, such as `uv tool uninstall workforge` or `pipx uninstall workforge`. If removing this skill too, do it last. Preserve workspace files, credentials, unrelated skills, and provider items.
+4. Verify the selected paths and installer records are gone, even if the installer reported success. Report removed, retained, or failed components. If a shared copy remains, explain which scope still has it and ask before expanding removal. If an installer is blocked by permissions, report the block and give its scoped command for the user to run. Leave managed files and lock entries to their installer. If another executable is still on PATH, report it as a separate installation.
