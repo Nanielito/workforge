@@ -93,6 +93,9 @@ If a required check cannot run, state exactly which check was skipped and why. D
 - Mark breaking changes with `!` and explain them in a `BREAKING CHANGE:` footer.
 - Keep commits atomic: one coherent change plus its tests and documentation.
 - Do not create a commit, push, or open a PR unless the user asks. Before committing, inspect the staged diff and ensure it contains only intended files.
+- Inspect local changes with `git status --short --branch`, `git diff`, and `git diff --cached`. Use `git log --oneline` for history and `git diff <base>...<head>` for the changes a branch introduces since its merge base.
+- Read GitHub issues with `workforge item-context --workspace workspaces/workforge --provider github --item <issue-number>`. Read a PR and the checks for its head commit with `workforge pr-context --workspace workspaces/workforge --provider github --pr <pr-number>`. Use the GitHub REST API for read operations that WorkForge does not expose, such as listing open PRs by branch.
+- Open pull requests for this repository through the GitHub REST API using the credentials loaded from the `workspaces/workforge` workspace. Do not use `gh pr create`. Check for an existing open PR for the same head and base before creating one, and keep the workspace token out of command arguments and output.
 
 Examples:
 
