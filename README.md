@@ -242,6 +242,14 @@ head commit and report GitHub checks separately from local tests. Include a
 saved source for local technical references, or use an exact GitHub issue
 number with direct lookup.
 
+### Check specification coverage
+
+Install the [`workforge-coverage` skill](skills/workforge-coverage/SKILL.md)
+with `npx skills add nanielito/workforge --skill workforge-coverage -a codex`.
+Give the agent one spec section and any relevant WorkForge items or review evidence.
+The report maps each criterion to its tickets, verification evidence, and remaining
+checks. Ask for a local follow-up requirement when there is a concrete gap.
+
 ### Run a delivery retrospective
 
 Install the [`retrospect-workforge-delivery` skill](skills/retrospect-workforge-delivery/SKILL.md)
