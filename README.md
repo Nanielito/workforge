@@ -224,6 +224,14 @@ discovery name for local technical references and task updates. With a CLI that
 supports direct GitHub lookup, an exact issue number is enough to read the tasks.
 The skill prepares a small change and records its verification for a PR.
 
+### Hand off a task in progress
+
+Install the [`handoff-workforge-item` skill](skills/handoff-workforge-item/SKILL.md)
+with `npx skills add nanielito/workforge --skill handoff-workforge-item -a codex`.
+Give the agent the item and task, the workspace, and the results of any checks
+already run. It records the worktree, revision, evidence, and next action in
+a local Markdown note for the next developer or agent.
+
 ### Review a tracked change
 
 Install the [`review-workforge-item` skill](skills/review-workforge-item/SKILL.md)
