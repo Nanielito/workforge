@@ -1,0 +1,146 @@
+# WorkForge agent skills
+
+## Set up with a coding agent
+
+The [`setup-workforge` skill](../skills/setup-workforge/SKILL.md) guides a coding
+agent through configuring GitHub Projects, Jira Cloud, or Trello. The agent
+needs to support Agent Skills and be able to run local shell commands.
+
+To install just this skill, run the following from the project where you want
+to use WorkForge. The [skills installer](https://github.com/vercel-labs/skills#install-a-skill)
+requires Node.js 22.20 or later.
+
+```bash
+npx skills add nanielito/workforge --skill setup-workforge -a codex
+```
+
+For another supported agent, replace `codex` with its installer target or omit
+`-a codex` to choose interactively. To install without Node.js, copy the entire
+[`skills/setup-workforge`](../skills/setup-workforge) directory into your agent's
+project skills directory. For Codex, the resulting entry point is
+`.agents/skills/setup-workforge/SKILL.md`. For Claude Code, use
+`.claude/skills/setup-workforge/SKILL.md`. Keep `references/` alongside it so
+the agent can open the provider setup guide.
+
+Ask your agent to set up WorkForge for the project and name your provider. In
+Codex, you can invoke `$setup-workforge` explicitly. The skill checks for a
+compatible CLI when you invoke it. Installing the CLI requires Python 3.11 or
+newer.
+
+To update an existing installation, ask `$setup-workforge` to update WorkForge
+and its skills. The agent upgrades the CLI with the original installer and
+refreshes the WorkForge skills already installed for that agent, in their
+existing project or global scope, from the matching release tag. If a skill
+refresh fails, the agent reports how to retry it at the same tag. Running
+`uv tool upgrade workforge` or `pipx upgrade workforge` directly upgrades the CLI
+only.
+
+## Uninstall WorkForge skills
+
+For guided removal, install the [`uninstall-workforge` skill](../skills/uninstall-workforge/SKILL.md)
+with `npx skills add nanielito/workforge --skill uninstall-workforge -a codex`.
+Give the agent the project or global scope and whether to include the CLI.
+It inventories the installation and waits for approval before removing anything.
+
+If you installed the skills with `npx skills`, run this from the project's root
+to remove the skills installed from the WorkForge repository:
+
+```bash
+npx skills remove nanielito/workforge
+```
+
+Use `npx skills remove setup-workforge` to remove just that skill. Add
+`--global` if you installed the skills globally. For a manual installation,
+remove only the WorkForge skill folders you copied into the agent's skills
+directory, such as `.agents/skills/setup-workforge/` for Codex. Repeat for
+each project or agent where you installed a copy.
+[Installer removal options](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-remove)
+
+The CLI is a separate installation. If you also want to remove it, run
+`uv tool uninstall workforge` or `pipx uninstall workforge`, depending on
+how you installed it. If you ran WorkForge only through `uvx`, there is no
+persistent CLI installation to remove.
+[CLI distribution guide](distribution.md#choose-how-to-run-workforge)
+
+Both removal steps leave workspaces and provider items in place. Keep your
+workspace if you want to retain its configuration, requirements, or saved
+item references. If you decide to delete a workspace, back up anything you
+want to keep first. Revoke any credential dedicated to that workspace in the
+provider's settings if you no longer need it.
+
+## Draft requirements from technical documentation
+
+Install the [`requirements-from-docs` skill](../skills/requirements-from-docs/SKILL.md)
+from the project you want to review:
+
+```bash
+npx skills add nanielito/workforge --skill requirements-from-docs -a codex
+```
+
+Ask your agent to review a technical document or section against the code and
+tests. It drafts missing implementation or verification work with source
+references and acceptance checks, then runs `workforge preview`. Questions
+about ambiguous or conflicting requirements stay in the review report.
+
+## Publish an approved requirements draft
+
+Install the [`publish-workforge-requirements` skill](../skills/publish-workforge-requirements/SKILL.md)
+with `npx skills add nanielito/workforge --skill publish-workforge-requirements -a codex`.
+Give the agent the draft and workspace. It shows what would be created and where,
+then waits for approval before publishing and saving item references.
+
+## Plan parallel work
+
+Install the [`plan-workforge-items` skill](../skills/plan-workforge-items/SKILL.md)
+with `npx skills add nanielito/workforge --skill plan-workforge-items -a codex`.
+Give the agent a requirements file or saved item set and its workspace.
+It explains which items can start, which are waiting on prerequisites, and
+where independent work could use separate worktrees.
+
+## Implement a tracked item
+
+Install the [`implement-workforge-item` skill](../skills/implement-workforge-item/SKILL.md)
+to work on a single tracked task:
+
+```bash
+npx skills add nanielito/workforge --skill implement-workforge-item -a codex
+```
+
+Give your agent the item ID and workspace. Include a source requirement or
+discovery name for local technical references and task updates. With a CLI that
+supports direct GitHub lookup, an exact issue number is enough to read the tasks.
+The skill prepares a small change and records its verification for a PR.
+
+## Hand off a task in progress
+
+Install the [`handoff-workforge-item` skill](../skills/handoff-workforge-item/SKILL.md)
+with `npx skills add nanielito/workforge --skill handoff-workforge-item -a codex`.
+Give the agent the item and task, the workspace, and the results of any checks
+already run. It records the worktree, revision, evidence, and next action in
+a local Markdown note for the next developer or agent.
+
+## Review a tracked change
+
+Install the [`review-workforge-item` skill](../skills/review-workforge-item/SKILL.md)
+with `npx skills add nanielito/workforge --skill review-workforge-item -a codex`.
+Give the agent the item ID, workspace, and either a Git range or GitHub PR
+number. For a PR, the skill reads `workforge pr-context` to review its exact
+head commit and report GitHub checks separately from local tests. Include a
+saved source for local technical references, or use an exact GitHub issue
+number with direct lookup.
+
+## Check specification coverage
+
+Install the [`workforge-coverage` skill](../skills/workforge-coverage/SKILL.md)
+with `npx skills add nanielito/workforge --skill workforge-coverage -a codex`.
+Give the agent one spec section and any relevant WorkForge items or review evidence.
+The report maps each criterion to its tickets, verification evidence, and remaining
+checks. Ask for a local follow-up requirement when there is a concrete gap.
+
+## Run a delivery retrospective
+
+Install the [`retrospect-workforge-delivery` skill](../skills/retrospect-workforge-delivery/SKILL.md)
+with `npx skills add nanielito/workforge --skill retrospect-workforge-delivery -a codex`.
+Give the facilitator a completed ticket or PR and the evidence you want it to
+review. It records what to keep, separates observations from hypotheses, and
+previews any concrete follow-up requirements locally.
