@@ -1,3 +1,8 @@
+## [3.4.1] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(skills)* Offer missing skills after WorkForge updates
 ## [3.4.0] - 2026-12-05
 
 ### 🚀 Features
@@ -13,6 +18,10 @@
 - *(skills)* Document WorkForge uninstallation
 - Shorten the readme quick start
 - Document git and github workflows for agents
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.4.0
 ## [3.3.0] - 2026-12-04
 
 ### 🚀 Features
