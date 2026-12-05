@@ -138,6 +138,14 @@ Codex, you can invoke `$setup-workforge` explicitly. The skill checks for a
 compatible CLI when you invoke it. Installing the CLI requires Python 3.11 or
 newer.
 
+To update an existing installation, ask `$setup-workforge` to update WorkForge
+and its skills. The agent upgrades the CLI with the original installer and
+refreshes the WorkForge skills already installed for that agent, in their
+existing project or global scope, from the matching release tag. If a skill
+refresh fails, the agent reports how to retry it at the same tag. Running
+`uv tool upgrade workforge` or `pipx upgrade workforge` directly upgrades the CLI
+only.
+
 ### Draft requirements from technical documentation
 
 Install the [`requirements-from-docs` skill](skills/requirements-from-docs/SKILL.md)
