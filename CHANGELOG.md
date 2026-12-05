@@ -1,3 +1,18 @@
+## [3.4.0] - 2026-12-05
+
+### 🚀 Features
+
+- *(skills)* Update workforge and installed skills together
+- *(skills)* Uninstall approved WorkForge components
+- *(skills)* Plan parallel WorkForge items
+- *(skills)* Hand off in-progress WorkForge tasks
+- *(skills)* Audit specification coverage
+
+### 📚 Documentation
+
+- *(skills)* Document WorkForge uninstallation
+- Shorten the readme quick start
+- Document git and github workflows for agents
 ## [3.3.0] - 2026-12-04
 
 ### 🚀 Features
@@ -7,6 +22,10 @@
 ### 🧪 Testing
 
 - *(cli)* Handle styled usage errors
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.3.0
 ## [3.2.0] - 2026-12-04
 
 ### 🚀 Features
