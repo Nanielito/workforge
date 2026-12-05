@@ -146,6 +146,34 @@ refresh fails, the agent reports how to retry it at the same tag. Running
 `uv tool upgrade workforge` or `pipx upgrade workforge` directly upgrades the CLI
 only.
 
+### Uninstall WorkForge skills
+
+If you installed the skills with `npx skills`, run this from the project's root
+to remove the skills installed from the WorkForge repository:
+
+```bash
+npx skills remove nanielito/workforge
+```
+
+Use `npx skills remove setup-workforge` to remove just that skill. Add
+`--global` if you installed the skills globally. For a manual installation,
+remove only the WorkForge skill folders you copied into the agent's skills
+directory, such as `.agents/skills/setup-workforge/` for Codex. Repeat for
+each project or agent where you installed a copy.
+[Installer removal options](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-remove)
+
+The CLI is a separate installation. If you also want to remove it, run
+`uv tool uninstall workforge` or `pipx uninstall workforge`, depending on
+how you installed it. If you ran WorkForge only through `uvx`, there is no
+persistent CLI installation to remove.
+[CLI distribution guide](docs/distribution.md#choose-how-to-run-workforge)
+
+Both removal steps leave workspaces and provider items in place. Keep your
+workspace if you want to retain its configuration, requirements, or saved
+item references. If you decide to delete a workspace, back up anything you
+want to keep first. Revoke any credential dedicated to that workspace in the
+provider's settings if you no longer need it.
+
 ### Draft requirements from technical documentation
 
 Install the [`requirements-from-docs` skill](skills/requirements-from-docs/SKILL.md)
