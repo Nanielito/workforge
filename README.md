@@ -148,6 +148,11 @@ only.
 
 ### Uninstall WorkForge skills
 
+For guided removal, install the [`uninstall-workforge` skill](skills/uninstall-workforge/SKILL.md)
+with `npx skills add nanielito/workforge --skill uninstall-workforge -a codex`.
+Give the agent the project or global scope and whether to include the CLI.
+It inventories the installation and waits for approval before removing anything.
+
 If you installed the skills with `npx skills`, run this from the project's root
 to remove the skills installed from the WorkForge repository:
 
