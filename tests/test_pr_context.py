@@ -60,14 +60,22 @@ def workspace(tmp_path: Path, monkeypatch) -> Path:
     ("missing", []),
 ])
 def test_pr_list_outputs_matching_pull_requests(workspace: Path, monkeypatch, base, target_branches) -> None:
+    pages = []
+    pulls = [
+        PULL | {"number": number, "html_url": f"https://github.com/owner/sample/pull/{number}", "base": {"ref": target}}
+        for number, target in enumerate(target_branches, start=95)
+    ]
+
     def respond(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/repos/owner/sample/pulls"
         assert request.url.params["head"] == "owner:feature/example"
         assert request.url.params.get("base") == base
-        return httpx.Response(200, json=[
-            PULL | {"number": number, "html_url": f"https://github.com/owner/sample/pull/{number}", "base": {"ref": target}}
-            for number, target in enumerate(target_branches, start=95)
-        ])
+        page = int(request.url.params["page"])
+        pages.append(page)
+        headers = {}
+        if page < len(pulls):
+            headers["Link"] = '<https://api.github.com/repos/owner/sample/pulls?page=2>; rel="next"'
+        return httpx.Response(200, json=pulls[page - 1:page], headers=headers)
 
     monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
         config, env, transport=httpx.MockTransport(respond)
@@ -78,10 +86,30 @@ def test_pr_list_outputs_matching_pull_requests(workspace: Path, monkeypatch, ba
     result = CliRunner().invoke(app, args)
 
     assert result.exit_code == 0, result.output
+    assert pages == ([1, 2] if len(pulls) == 2 else [1])
     assert json.loads(result.stdout) == [
         {"number": number, "url": f"https://github.com/owner/sample/pull/{number}", "head_ref": "feature/example", "base_ref": target}
         for number, target in enumerate(target_branches, start=95)
     ]
+
+
+@pytest.mark.parametrize(("status", "message"), [
+    (403, "GitHub pull request lookup failed (HTTP 403)."),
+    (200, "GitHub returned invalid pull request data."),
+])
+def test_pr_list_reports_safe_errors(workspace: Path, monkeypatch, status: int, message: str) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json={"message": "private response detail"})
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=httpx.MockTransport(respond)
+    ))
+    result = CliRunner().invoke(app, ["pr-list", "-w", str(workspace), "--head", "feature/example"])
+
+    assert result.exit_code != 0
+    assert message in result.output
+    assert "private response detail" not in result.output
+    assert "workspace-example-token" not in result.output
 
 
 def test_pr_context_reads_paginated_checks_for_the_merged_pr_head_sha(workspace: Path, monkeypatch) -> None:
