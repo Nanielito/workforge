@@ -54,6 +54,36 @@ def workspace(tmp_path: Path, monkeypatch) -> Path:
     return tmp_path
 
 
+@pytest.mark.parametrize("base, target_branches", [
+    (None, ["main", "release"]),
+    ("main", ["main"]),
+    ("missing", []),
+])
+def test_pr_list_outputs_matching_pull_requests(workspace: Path, monkeypatch, base, target_branches) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/repos/owner/sample/pulls"
+        assert request.url.params["head"] == "owner:feature/example"
+        assert request.url.params.get("base") == base
+        return httpx.Response(200, json=[
+            PULL | {"number": number, "html_url": f"https://github.com/owner/sample/pull/{number}", "base": {"ref": target}}
+            for number, target in enumerate(target_branches, start=95)
+        ])
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=httpx.MockTransport(respond)
+    ))
+    args = ["pr-list", "-w", str(workspace), "--head", "feature/example"]
+    if base is not None:
+        args.extend(["--base", base])
+    result = CliRunner().invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == [
+        {"number": number, "url": f"https://github.com/owner/sample/pull/{number}", "head_ref": "feature/example", "base_ref": target}
+        for number, target in enumerate(target_branches, start=95)
+    ]
+
+
 def test_pr_context_reads_paginated_checks_for_the_merged_pr_head_sha(workspace: Path, monkeypatch) -> None:
     requests = []
 

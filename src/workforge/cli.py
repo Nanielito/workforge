@@ -304,6 +304,25 @@ def pr_context(
     _echo_json(context.model_dump())
 
 
+@app.command(help="List open pull requests for a branch in the workspace repository.")
+def pr_list(
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    head: str = typer.Option(..., "--head", help="Source branch in the configured repository owner's namespace."),
+    base: str | None = typer.Option(None, "--base", help="Optional target branch."),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+) -> None:
+    try:
+        runtime = load_workspace(workspace)
+        name = provider or runtime.config.default_provider
+        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        pulls = asyncio.run(adapter.list_open_pull_requests(head, base))
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
+    except (OSError, ValueError, yaml.YAMLError):
+        raise typer.BadParameter("Could not load the workspace provider for pull request discovery.") from None
+    _echo_json([pull.model_dump() for pull in pulls])
+
+
 @app.command("record-documentation-impact")
 def record_documentation_impact(
     input_file: Path,
