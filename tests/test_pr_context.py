@@ -112,8 +112,17 @@ def test_pr_list_reports_safe_errors(workspace: Path, monkeypatch, status: int, 
     assert "workspace-example-token" not in result.output
 
 
-@pytest.mark.parametrize("execute", [False, True])
-def test_pr_create_uses_workspace_and_requires_execute(workspace: Path, monkeypatch, execute: bool) -> None:
+@pytest.mark.parametrize(("mode", "expected_methods", "error_status"), [
+    ("preview", [], None),
+    ("create", ["GET", "POST"], None),
+    ("existing", ["GET"], None),
+    ("race", ["GET", "POST", "GET"], None),
+    ("invalid", ["GET", "POST", "GET"], 422),
+    ("forbidden", ["GET", "POST"], 403),
+])
+def test_pr_create_uses_workspace_and_requires_execute(
+    workspace: Path, monkeypatch, mode: str, expected_methods: list[str], error_status: int | None,
+) -> None:
     body = "## Summary\n\nDescribe the change.\n"
     body_file = workspace / "pull-request.md"
     body_file.write_text(body, encoding="utf-8")
@@ -128,9 +137,12 @@ def test_pr_create_uses_workspace_and_requires_execute(workspace: Path, monkeypa
         if request.method == "GET":
             assert request.url.params["head"] == "owner:feature/example"
             assert request.url.params["base"] == "main"
-            return httpx.Response(200, json=[])
+            found = mode == "existing" or (mode == "race" and "POST" in methods)
+            return httpx.Response(200, json=[PULL] if found else [])
         assert request.method == "POST"
         assert json.loads(request.content) == payload
+        if mode in ("race", "invalid", "forbidden"):
+            return httpx.Response(403 if mode == "forbidden" else 422, json={"message": "private response detail"})
         return httpx.Response(201, json=PULL)
 
     monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
@@ -140,13 +152,19 @@ def test_pr_create_uses_workspace_and_requires_execute(workspace: Path, monkeypa
         "pr-create", "-w", str(workspace), "--head", payload["head"], "--base", payload["base"],
         "--title", payload["title"], "--body-file", str(body_file),
     ]
-    if execute:
+    if mode != "preview":
         args.append("--execute")
     result = CliRunner().invoke(app, args)
+    assert methods == expected_methods
+    if error_status is not None:
+        assert result.exit_code != 0
+        assert f"GitHub pull request creation failed (HTTP {error_status})" in result.output
+        assert "private response detail" not in result.output
+        assert "workspace-example-token" not in result.output
+        return
     assert result.exit_code == 0, result.output
-    assert methods == (["GET", "POST"] if execute else [])
     output = json.loads(result.stdout)
-    if execute:
+    if mode != "preview":
         assert output == {"number": 95, "url": PULL["html_url"], "head_ref": payload["head"], "base_ref": payload["base"]}
     else:
         assert output == {
