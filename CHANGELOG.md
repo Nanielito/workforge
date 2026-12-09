@@ -1,8 +1,36 @@
+## [3.5.0] - 2026-12-09
+
+### 🚀 Features
+
+- *(skills)* Use GitHub PR context in retrospectives
+- *(skills)* Support implementation handoffs across worktrees
+- *(skills)* Triage scoped WorkForge backlogs
+- *(skills)* Verify published WorkForge releases
+- *(github)* Query open pull requests by branch
+- *(cli)* List open pull requests by branch
+- *(github)* Preview and create pull requests
+
+### 🐛 Bug Fixes
+
+- *(github)* Recover from concurrent pull request creation
+- *(skills)* Prepare task branches and standardize PR handoffs
+
+### 📚 Documentation
+
+- Clarify offline usage in the quick start
+
+### 🧪 Testing
+
+- *(github)* Verify pull request discovery
 ## [3.4.1] - 2026-12-05
 
 ### 🐛 Bug Fixes
 
 - *(skills)* Offer missing skills after WorkForge updates
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.4.1
 ## [3.4.0] - 2026-12-05
 
 ### 🚀 Features
