@@ -160,3 +160,11 @@ review. It records what to keep, separates observations from hypotheses, and
 previews any concrete follow-up requirements locally.
 For a GitHub PR, it can use `workforge pr-context` to confirm merge status and
 report the checks for the PR head revision when that evidence is missing.
+
+## Verify a published release
+
+Install the [`verify-workforge-release` skill](../skills/verify-workforge-release/SKILL.md)
+with `npx skills add nanielito/workforge --skill verify-workforge-release -a codex`.
+Give the agent the exact version and any changes you expect to see. It checks
+the tag, compares GitHub and PyPI artifacts, and runs a pinned CLI smoke check
+in a temporary environment.
