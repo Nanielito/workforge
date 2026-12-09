@@ -91,6 +91,14 @@ with `npx skills add nanielito/workforge --skill publish-workforge-requirements 
 Give the agent the draft and workspace. It shows what would be created and where,
 then waits for approval before publishing and saving item references.
 
+## Triage a backlog
+
+Install the [`triage-workforge-items` skill](../skills/triage-workforge-items/SKILL.md)
+with `npx skills add nanielito/workforge --skill triage-workforge-items -a codex`.
+Give the agent a list of items or a workspace with a label, assignee, or status
+filter. It reports likely duplicates, clarification questions, and items ready
+for planning while leaving the tracker unchanged.
+
 ## Plan parallel work
 
 Install the [`plan-workforge-items` skill](../skills/plan-workforge-items/SKILL.md)
