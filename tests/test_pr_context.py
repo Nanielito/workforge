@@ -30,7 +30,7 @@ def workspace(tmp_path: Path, monkeypatch) -> Path:
     return tmp_path
 
 
-def test_pr_context_reads_paginated_checks_for_the_head_sha(workspace: Path, monkeypatch) -> None:
+def test_pr_context_reads_paginated_checks_for_the_merged_pr_head_sha(workspace: Path, monkeypatch) -> None:
     requests = []
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -40,7 +40,9 @@ def test_pr_context_reads_paginated_checks_for_the_head_sha(workspace: Path, mon
         path, page = request.url.path, request.url.params.get("page")
         requests.append((path, page))
         if path == PULL_PATH:
-            return httpx.Response(200, json=PULL)
+            return httpx.Response(200, json=PULL | {
+                "state": "closed", "merged": True, "merge_commit_sha": "b" * 40,
+            })
         assert path == CHECKS_PATH
         assert request.url.params["per_page"] == "100"
         if page == "1":
@@ -63,7 +65,7 @@ def test_pr_context_reads_paginated_checks_for_the_head_sha(workspace: Path, mon
     assert result.exit_code == 0, result.output
     assert requests == [(PULL_PATH, None), (CHECKS_PATH, "1"), (CHECKS_PATH, "2")]
     assert json.loads(result.stdout) == {
-        "number": 95, "url": PULL["html_url"], "state": "open", "draft": False, "merged": False,
+        "number": 95, "url": PULL["html_url"], "state": "closed", "draft": False, "merged": True,
         "base_ref": "main", "head_ref": "feature/example", "head_sha": SHA,
         "checks": [
             {"name": "Tests", "status": "completed", "conclusion": "success"},

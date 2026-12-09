@@ -146,3 +146,5 @@ with `npx skills add nanielito/workforge --skill retrospect-workforge-delivery -
 Give the facilitator a completed ticket or PR and the evidence you want it to
 review. It records what to keep, separates observations from hypotheses, and
 previews any concrete follow-up requirements locally.
+For a GitHub PR, it can use `workforge pr-context` to confirm merge status and
+report the checks for the PR head revision when that evidence is missing.
