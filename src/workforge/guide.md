@@ -65,13 +65,18 @@ open GitHub PRs for a branch owned by the configured repository owner. Add
 `number`, `url`, `head_ref`, and `base_ref`; no matches produce `[]`. A skill
 can pass the matching `number` to `pr-context`.
 
+Run `workforge pr-create --workspace .workforge --head feature/example --base main --title "Example change" --body-file pr.md`
+to preview a GitHub PR for a pushed branch. After the user approves the
+preview, rerun the same command with `--execute` to open the PR.
+
 ## Know what a command changes
 
 - Local only: `guide`, `--help`, and `preview`. `init` writes scaffold files.
   `record-documentation-impact` records a local suggestion.
 - Provider reads: `providers test`, `discover`, `status`, `agent-context`,
   `item-context`, `pr-context`, and `pr-list`. `--save` writes local output where supported.
-- Provider writes: `create` can write as configured above. `resume-dependencies`
+- Provider writes: `create` can write as configured above. `pr-create` writes
+  only with `--execute`. `resume-dependencies`
   writes links only with `--execute`. `update` previews
   saved items by default and writes with `--execute`. `complete-task`,
   `claim-item`, `move-item`, and `comment-item` write immediately and can
