@@ -10,6 +10,7 @@ from workforge.models import (
     ProviderCheck,
     PullRequestCheck,
     PullRequestContext,
+    PullRequestDraft,
     PullRequestSummary,
     Requirement,
     TaskStatus,
@@ -389,6 +390,42 @@ class GitHubProvider(PlanningProvider):
             raise ItemLookupError(f"GitHub pull request lookup failed (HTTP {status}). Check repository and token access.") from None
         except httpx.RequestError:
             raise ItemLookupError("GitHub pull request lookup failed. Check network access.") from None
+        except (ValueError, KeyError, TypeError):
+            raise ItemLookupError("GitHub returned invalid pull request data.") from None
+
+    async def create_pull_request(
+        self, head: str, base: str, title: str, body: str, *, execute: bool = False,
+    ) -> PullRequestDraft | PullRequestSummary:
+        if not all(value.strip() for value in (head, base, title)):
+            raise ItemLookupError("Provide non-empty head and base branches and a pull request title.")
+        self._require_repository_lookup_configuration()
+        repository = f"{self.owner}/{self.repository}"
+        if not execute:
+            return PullRequestDraft(repository=repository, head_ref=head, base_ref=base, title=title, body=body)
+
+        matches = await self.list_open_pull_requests(head, base)
+        if matches:
+            return matches[0]
+        try:
+            async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+                response = await client.post(
+                    f"https://api.github.com/repos/{repository}/pulls",
+                    headers=self._rest_headers(),
+                    json={"head": head, "base": base, "title": title, "body": body},
+                )
+                response.raise_for_status()
+                pull = response.json()
+                return PullRequestSummary.model_validate({
+                    "number": pull["number"], "url": pull["html_url"],
+                    "head_ref": pull["head"]["ref"], "base_ref": pull["base"]["ref"],
+                }, strict=True)
+        except httpx.HTTPStatusError as error:
+            raise ItemLookupError(
+                f"GitHub pull request creation failed (HTTP {error.response.status_code}). "
+                "Check branch names and token access."
+            ) from None
+        except httpx.RequestError:
+            raise ItemLookupError("GitHub pull request creation failed. Check network access.") from None
         except (ValueError, KeyError, TypeError):
             raise ItemLookupError("GitHub returned invalid pull request data.") from None
 

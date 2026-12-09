@@ -323,6 +323,32 @@ def pr_list(
     _echo_json([pull.model_dump() for pull in pulls])
 
 
+@app.command(help="Preview or explicitly create a pull request in the workspace repository.")
+def pr_create(
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    head: str = typer.Option(..., "--head"),
+    base: str = typer.Option(..., "--base"),
+    title: str = typer.Option(..., "--title"),
+    body_file: Path = typer.Option(..., "--body-file", exists=True, dir_okay=False, readable=True),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+    execute: bool = typer.Option(False, "--execute", help="Create the pull request in GitHub."),
+) -> None:
+    try:
+        body = body_file.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        raise typer.BadParameter("Could not read the pull request body as UTF-8.", param_hint="--body-file") from None
+    try:
+        runtime = load_workspace(workspace)
+        name = provider or runtime.config.default_provider
+        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        pull = asyncio.run(adapter.create_pull_request(head, base, title, body, execute=execute))
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
+    except (OSError, ValueError, yaml.YAMLError):
+        raise typer.BadParameter("Could not load the workspace provider for pull request creation.") from None
+    _echo_json(pull.model_dump())
+
+
 @app.command("record-documentation-impact")
 def record_documentation_impact(
     input_file: Path,
