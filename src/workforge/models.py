@@ -57,6 +57,14 @@ class TaskStatus(BaseModel):
     done: bool = False
 
 
+class PullRequestDraft(BaseModel):
+    repository: str
+    head_ref: str
+    base_ref: str
+    title: str
+    body: str
+
+
 class PullRequestSummary(BaseModel):
     number: int
     url: str
