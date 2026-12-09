@@ -59,12 +59,18 @@ technical references and task updates.
 Use `workforge pr-context --workspace .workforge --pr 95` to read a GitHub
 PR and its head commit's check runs.
 
+Use `workforge pr-list --workspace .workforge --head feature/example` to find
+open GitHub PRs for a branch owned by the configured repository owner. Add
+`--base main` to filter by target branch. The command prints a JSON array with
+`number`, `url`, `head_ref`, and `base_ref`; no matches produce `[]`. A skill
+can pass the matching `number` to `pr-context`.
+
 ## Know what a command changes
 
 - Local only: `guide`, `--help`, and `preview`. `init` writes scaffold files.
   `record-documentation-impact` records a local suggestion.
 - Provider reads: `providers test`, `discover`, `status`, `agent-context`,
-  `item-context`, and `pr-context`. `--save` writes local output where supported.
+  `item-context`, `pr-context`, and `pr-list`. `--save` writes local output where supported.
 - Provider writes: `create` can write as configured above. `resume-dependencies`
   writes links only with `--execute`. `update` previews
   saved items by default and writes with `--execute`. `complete-task`,
