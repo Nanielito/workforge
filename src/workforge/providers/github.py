@@ -10,6 +10,7 @@ from workforge.models import (
     ProviderCheck,
     PullRequestCheck,
     PullRequestContext,
+    PullRequestSummary,
     Requirement,
     TaskStatus,
 )
@@ -357,6 +358,39 @@ class GitHubProvider(PlanningProvider):
             for value in (self.owner, self.repository)
         ):
             raise ItemLookupError("Invalid GitHub repository configuration. Check owner and repository.")
+
+    async def list_open_pull_requests(self, head: str, base: str | None = None) -> list[PullRequestSummary]:
+        if not head.strip() or (base is not None and not base.strip()):
+            raise ItemLookupError("Provide non-empty pull request branch names.")
+        self._require_repository_lookup_configuration()
+        url = f"https://api.github.com/repos/{self.owner}/{self.repository}/pulls"
+        params = {"state": "open", "head": f"{self.owner}:{head}", "per_page": "100"}
+        if base is not None:
+            params["base"] = base
+        pulls = []
+        page = 1
+        try:
+            async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+                while True:
+                    response = await client.get(url, headers=self._rest_headers(), params={**params, "page": page})
+                    response.raise_for_status()
+                    data = response.json()
+                    if not isinstance(data, list):
+                        raise ValueError("Invalid pull request list")
+                    pulls.extend(PullRequestSummary.model_validate({
+                        "number": pull["number"], "url": pull["html_url"],
+                        "head_ref": pull["head"]["ref"], "base_ref": pull["base"]["ref"],
+                    }, strict=True) for pull in data)
+                    if "next" not in response.links:
+                        return pulls
+                    page += 1
+        except httpx.HTTPStatusError as error:
+            status = error.response.status_code
+            raise ItemLookupError(f"GitHub pull request lookup failed (HTTP {status}). Check repository and token access.") from None
+        except httpx.RequestError:
+            raise ItemLookupError("GitHub pull request lookup failed. Check network access.") from None
+        except (ValueError, KeyError, TypeError):
+            raise ItemLookupError("GitHub returned invalid pull request data.") from None
 
     async def get_pull_request_context(self, number: str) -> PullRequestContext:
         if not re.fullmatch(r"[1-9][0-9]*", number):

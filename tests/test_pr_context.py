@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -17,6 +18,29 @@ PULL = {
     "state": "open", "draft": False, "merged": False,
     "base": {"ref": "main"}, "head": {"ref": "feature/example", "sha": SHA},
 }
+
+
+@pytest.mark.parametrize("base", [None, "main"])
+def test_list_open_pull_requests_filters_by_branch(base: str | None) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        params = {"state": "open", "head": "owner:feature/example", "per_page": "100", "page": "1"}
+        if base is not None:
+            params["base"] = base
+        assert request.method == "GET"
+        assert request.url.host == "api.github.com"
+        assert request.url.path == "/repos/owner/sample/pulls"
+        assert dict(request.url.params) == params
+        return httpx.Response(200, json=[PULL])
+
+    provider = GitHubProvider(
+        {"owner": "owner", "repository": "sample"},
+        {"GITHUB_TOKEN": "workspace-example-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    pulls = asyncio.run(provider.list_open_pull_requests("feature/example", base))
+    assert [pull.model_dump() for pull in pulls] == [
+        {"number": 95, "url": PULL["html_url"], "head_ref": "feature/example", "base_ref": "main"}
+    ]
 
 
 @pytest.fixture
