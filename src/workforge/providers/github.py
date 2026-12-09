@@ -420,6 +420,11 @@ class GitHubProvider(PlanningProvider):
                     "head_ref": pull["head"]["ref"], "base_ref": pull["base"]["ref"],
                 }, strict=True)
         except httpx.HTTPStatusError as error:
+            if error.response.status_code == 422:
+                # GitHub can reject creation if another run opened the PR after our lookup.
+                matches = await self.list_open_pull_requests(head, base)
+                if matches:
+                    return matches[0]
             raise ItemLookupError(
                 f"GitHub pull request creation failed (HTTP {error.response.status_code}). "
                 "Check branch names and token access."
