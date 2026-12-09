@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, Requirement
+from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, PullRequestSummary, Requirement
 
 
 class DependencyError(RuntimeError):
@@ -41,6 +41,9 @@ class PlanningProvider(ABC):
 
     async def get_pull_request_context(self, number: str) -> PullRequestContext:
         raise ItemLookupError(f"{self.name} does not support pull request context.")
+
+    async def list_open_pull_requests(self, head: str, base: str | None = None) -> list[PullRequestSummary]:
+        raise ItemLookupError(f"{self.name} does not support pull request discovery.")
 
     @abstractmethod
     async def complete_task(self, item: CreatedItem, task_ref: str) -> ItemStatus:
