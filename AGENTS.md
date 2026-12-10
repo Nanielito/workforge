@@ -59,6 +59,8 @@ The main flow is:
 
 ## Tests and verification
 
+For routine test runs, use `rtk pytest` if RTK is installed and the development virtual environment is active. Use `python -m pytest` when you need the full output or RTK is unavailable.
+
 Install the development environment with:
 
 ```bash
