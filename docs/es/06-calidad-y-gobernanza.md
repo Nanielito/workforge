@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | Borrador |
-| Versión | 1.0.0 |
-| Producto objetivo | WorkForge 2.5.x |
-| Última actualización | 2026-10-19 |
+| Versión | 1.1.0 |
+| Producto objetivo | WorkForge 3.6.0 |
+| Última actualización | 2026-12-10 |
 
 ## 1. Estrategia
 
@@ -103,9 +103,14 @@ documento define calidad y gobernanza a nivel producto.
 - **Release:** pruebas, build, metadatos, tag y artefactos coinciden.
 - **Documentación:** línea base canónica y traducción permanecen sincronizadas.
 
-## 10. Historial del documento
+## 10. Incorporaciones de WorkForge 3.6.0
+
+Consulta la [guía de habilidades](../agent-skills.md) para evidencia de entrega y la [guía de distribución](../distribution.md) para empaquetado y verificación de versiones.
+
+## 11. Historial del documento
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Línea base inicial de calidad y gobernanza |
+| 1.1.0 | 2026-12-10 | Actualización para WorkForge 3.6.0 |
 

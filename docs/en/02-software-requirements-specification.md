@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Status | Draft |
-| Version | 1.0.0 |
-| Product target | WorkForge 2.5.x |
-| Last updated | 2026-10-19 |
+| Version | 1.1.0 |
+| Product target | WorkForge 3.6.0 |
+| Last updated | 2026-12-10 |
 
 ## 1. Conventions
 
@@ -47,6 +47,11 @@ designs rather than repeated here.
 | RF-036 | Task synchronization SHOULD retain completion for unchanged task titles and preserve unmanaged provider content. | Provider tests |
 | RF-037 | `complete-task` MUST accept the provider task ID, exact title, or unique substring and MUST reject ambiguous references. | Provider tests |
 | RF-038 | Successful item mutations SHOULD refresh saved status and agent context by default. | Unit/provider tests |
+| RF-039 | Dependency recovery MUST use saved item IDs and reconcile links without recreating items. Preview MUST make no provider requests. | CLI/provider tests |
+
+GitHub pull request creation MUST preview locally by default and require
+`--execute` for a remote write (RF-046). An existing open pull request for the
+same head and base MUST be reused. See [pull request tests](../../tests/test_pr_context.py).
 
 ## 5. Provider requirements
 
@@ -63,7 +68,7 @@ designs rather than repeated here.
 
 | ID | Category | Requirement | Verification |
 | --- | --- | --- | --- |
-| RNF-001 | Compatibility | CLI names, options, workspace fields, provider contracts, and saved artifacts MUST remain backward-compatible within major version 2. | Release review |
+| RNF-001 | Compatibility | CLI names, options, workspace fields, provider contracts, and saved artifacts MUST remain backward-compatible within a major version. | Release review |
 | RNF-002 | Portability | The package MUST support Python 3.11, 3.12, and 3.13. | CI |
 | RNF-003 | Security | Workspace credentials MUST remain local and secret-safe. | Unit/provider tests |
 | RNF-004 | Recoverability | Generated tracking artifacts SHOULD be rebuildable through discovery and live status. | Use-case review |
@@ -73,12 +78,7 @@ designs rather than repeated here.
 
 ## 7. Draft conformance notes
 
-The 2.5.x implementation has known gaps against this draft baseline:
-
-- `init --provider jira` does not yet emit Jira-specific configuration or credential keys.
-- Trello HTTP failure redaction does not yet have explicit token-leak regression coverage.
-
-These notes are follow-up inputs, not exceptions to the requirements.
+See the [3.6.0 review](../review-3.6.0.md) for evidence and remaining gaps.
 
 ## 8. Traceability rules
 
@@ -92,3 +92,4 @@ These notes are follow-up inputs, not exceptions to the requirements.
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Initial requirements reconstructed from WorkForge 2.5.x |
+| 1.1.0 | 2026-12-10 | Refresh for WorkForge 3.6.0 |

@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | Borrador |
-| Versión | 1.0.0 |
-| Producto objetivo | WorkForge 2.5.x |
-| Última actualización | 2026-10-19 |
+| Versión | 1.1.0 |
+| Producto objetivo | WorkForge 3.6.0 |
+| Última actualización | 2026-12-10 |
 
 ## 1. Drivers
 
@@ -137,9 +137,14 @@ Los detalles de recuperación pertenecen al diseño de cada proveedor.
 - Un cambio incompatible de CLI o formato requiere versión mayor y migración.
 - Sincronización continua, base de datos o concurrencia requieren otra decisión arquitectónica.
 
-## 10. Historial del documento
+## 10. Incorporaciones de WorkForge 3.6.0
+
+La validación de dependencias reside en `core/dependencies.py` y la identidad de tareas en `core/tasks.py`. La creación escribe elementos antes de enlazarlos. La recuperación reconcilia enlaces desde el índice guardado. La configuración y la captura de credenciales usan `providers/setup.py` y `credentials.py`. Los registros de impacto documental son locales. La previsualización de pull requests de GitHub no contacta al proveedor.
+
+## 11. Historial del documento
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Arquitectura inicial reconstruida desde WorkForge 2.5.x |
+| 1.1.0 | 2026-12-10 | Actualización para WorkForge 3.6.0 |
 

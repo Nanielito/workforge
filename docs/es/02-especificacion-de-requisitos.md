@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | Borrador |
-| Versión | 1.0.0 |
-| Producto objetivo | WorkForge 2.5.x |
-| Última actualización | 2026-10-19 |
+| Versión | 1.1.0 |
+| Producto objetivo | WorkForge 3.6.0 |
+| Última actualización | 2026-12-10 |
 
 ## 1. Convenciones
 
@@ -47,6 +47,12 @@ documentan en sus diseños y no se repiten aquí.
 | RF-036 | La sincronización DEBERÍA retener el estado de títulos sin cambios y preservar contenido no administrado. | Pruebas de proveedor |
 | RF-037 | `complete-task` DEBE aceptar ID de tarea, título exacto o substring único y rechazar ambigüedad. | Pruebas de proveedor |
 | RF-038 | Mutaciones exitosas DEBERÍAN actualizar por defecto el estado y contexto guardados. | Unitaria/proveedor |
+| RF-039 | La recuperación de dependencias DEBE usar los IDs guardados y reconciliar enlaces sin recrear elementos. La previsualización NO DEBE contactar al proveedor. | CLI/proveedor |
+
+La creación de pull requests en GitHub DEBE previsualizarse localmente por
+defecto y requerir `--execute` para escribir en remoto (RF-046). Se DEBE
+reutilizar el pull request abierto con las mismas ramas de origen y destino.
+Consulta las [pruebas de pull requests](../../tests/test_pr_context.py).
 
 ## 5. Requisitos de proveedores
 
@@ -63,7 +69,7 @@ documentan en sus diseños y no se repiten aquí.
 
 | ID | Categoría | Requisito | Verificación |
 | --- | --- | --- | --- |
-| RNF-001 | Compatibilidad | CLI, opciones, campos del workspace, contratos de proveedor y artefactos DEBEN ser compatibles dentro de la versión mayor 2. | Revisión de release |
+| RNF-001 | Compatibilidad | CLI, opciones, campos del workspace, contratos de proveedor y artefactos DEBEN ser compatibles dentro de una misma versión mayor. | Revisión de release |
 | RNF-002 | Portabilidad | El paquete DEBE soportar Python 3.11, 3.12 y 3.13. | CI |
 | RNF-003 | Seguridad | Las credenciales DEBEN permanecer locales y protegidas de filtraciones. | Pruebas unitarias/proveedor |
 | RNF-004 | Recuperación | Los artefactos de rastreo DEBERÍAN poder reconstruirse mediante discovery y estado en vivo. | Revisión de casos |
@@ -73,12 +79,7 @@ documentan en sus diseños y no se repiten aquí.
 
 ## 7. Notas de conformidad del borrador
 
-La implementación 2.5.x tiene brechas conocidas respecto a esta línea base:
-
-- `init --provider jira` aún no genera configuración ni claves específicas de Jira.
-- La redacción de fallos HTTP de Trello no tiene cobertura regresiva explícita contra filtración del token.
-
-Estas notas son entradas de seguimiento, no excepciones a los requisitos.
+Consulta la [revisión de 3.6.0](../review-3.6.0.md) para ver evidencia y brechas.
 
 ## 8. Reglas de trazabilidad
 
@@ -92,3 +93,4 @@ Estas notas son entradas de seguimiento, no excepciones a los requisitos.
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Requisitos iniciales reconstruidos desde WorkForge 2.5.x |
+| 1.1.0 | 2026-12-10 | Actualización para WorkForge 3.6.0 |

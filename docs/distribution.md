@@ -97,10 +97,12 @@ Keep credentials and generated output out of version control:
 .workforge/output/
 ```
 
-Copy `.workforge/.env.example` to `.workforge/.env`, add the selected provider's
-credentials, and validate them before performing writes:
+Configure the provider destination using the [terminal setup guide](../README.md#set-up-from-the-terminal).
+After adding the ignore entries above, enter credentials locally and validate
+access before performing writes:
 
 ```bash
+uvx workforge setup-credentials .workforge
 uvx workforge providers test --workspace .workforge --provider github
 ```
 

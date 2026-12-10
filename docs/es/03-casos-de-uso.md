@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | Borrador |
-| Versión | 1.0.0 |
-| Producto objetivo | WorkForge 2.5.x |
-| Última actualización | 2026-10-19 |
+| Versión | 1.1.0 |
+| Producto objetivo | WorkForge 3.6.0 |
+| Última actualización | 2026-12-10 |
 
 ## 1. Actores
 
@@ -91,8 +91,13 @@
 3. Omite credenciales y material de autorización.
 4. Si existe un elemento remoto parcial, identifica un objetivo seguro de recuperación cuando esté disponible.
 
-## 10. Historial del documento
+## 10. Incorporaciones de WorkForge 3.6.0
+
+Usa `setup` para configurar el destino y `setup-credentials` para introducir credenciales faltantes localmente. Si falla un enlace entre elementos guardados, usa `resume-dependencies`. GitHub también admite contexto directo de issues y creación explícita de pull requests. Consulta el [uso de la CLI](../../README.md#cli-usage).
+
+## 11. Historial del documento
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Casos de uso iniciales para WorkForge 2.5.x |
+| 1.1.0 | 2026-12-10 | Actualización para WorkForge 3.6.0 |

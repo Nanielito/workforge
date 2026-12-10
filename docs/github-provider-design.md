@@ -66,8 +66,14 @@ substring.
 - `comment_item`: add an issue comment.
 - `move_item`: update the configured Project v2 Status field.
 - `claim_item`: assign the issue to a login or the authenticated user.
+- `add_dependency`: link the underlying issues using GitHub's native blocked-by relationship.
 - `discover_items`: paginate project items and filter open issues by repository,
   label, assignee, and configured status.
+
+Repository operations also support direct issue context by number, pull request
+context with checks for the head SHA, open pull request lookup by head and base,
+and preview or explicit creation of a pull request. See the
+[CLI usage guide](../README.md#cli-usage) for invocation examples.
 
 ## Failure behavior and limits
 

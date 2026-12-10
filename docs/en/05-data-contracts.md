@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Status | Draft |
-| Version | 1.0.0 |
-| Product target | WorkForge 2.5.x |
-| Last updated | 2026-10-19 |
+| Version | 1.1.0 |
+| Product target | WorkForge 3.6.0 |
+| Last updated | 2026-12-10 |
 
 ## 1. Conventions
 
@@ -32,7 +32,9 @@ ignored and recognized metadata uses `Key: value` syntax.
 | `- Task` | Zero or more | ordered `WorkTask` entries |
 | Other non-empty line | Zero or more | description joined with newlines |
 
-Later occurrences of the same metadata key replace earlier ones. Markdown
+Later occurrences of ordinary metadata replace earlier ones. `ID` and
+`Depends_on` cannot repeat. Technical references accumulate in input order
+with duplicates removed. Markdown
 checkbox syntax has no special parser meaning; tasks should use plain `- ` lines.
 
 ## 3. DAT-002 — Requirement and WorkTask
@@ -136,14 +138,19 @@ an arbitrary item or task.
 
 ## 9. Compatibility
 
-Within major version 2, existing fields and meanings must remain readable.
+Within a major version, existing fields and meanings must remain readable.
 Additive optional fields may be introduced in a minor release. Renames,
 removals, changed defaults, directory changes, or altered matching semantics
 require explicit compatibility review and may require a major release.
 
-## 10. Document history
+## 10. WorkForge 3.6.0 additions
+
+The v3 input additionally accepts repeatable `Technical reference:` fields, `ID:`, `Depends_on:` and stable task IDs (`- [id: task-key] Title`). `preview.json` omits absent optional extensions. Creation adds `requirement_id` and `depends_on` to saved item entries when present. Recovery uses those saved fields. `documentation-impacts/*.json` stores local `DocumentationImpact` records with `provider`, `item_id`, `document`, `reason`, `provenance`, and nullable `evidence`. See the [input format](../../README.md#input-format) and [v3 migration](../../README.md#migrating-from-v2-to-v3).
+
+## 11. Document history
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Initial input, model, workspace, and artifact contracts |
+| 1.1.0 | 2026-12-10 | Refresh for WorkForge 3.6.0 |
 

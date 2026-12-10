@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | Borrador |
-| Versión | 1.0.0 |
-| Producto objetivo | WorkForge 2.5.x |
-| Última actualización | 2026-10-19 |
+| Versión | 1.1.0 |
+| Producto objetivo | WorkForge 3.6.0 |
+| Última actualización | 2026-12-10 |
 
 ## 1. Propósito
 
@@ -85,8 +85,13 @@ Proveedores adicionales, GitHub Projects de organizaciones, formatos de
 requisitos más ricos, sincronización continua y protocolos para máquinas
 requieren evidencia y un cambio explícito de contrato antes de adoptarse.
 
-## 10. Historial del documento
+## 10. Incorporaciones de WorkForge 3.6.0
+
+WorkForge también admite dependencias, flujos directos de issues y pull requests en GitHub y un conjunto opcional de habilidades para agentes. Consulta la [guía de habilidades](../agent-skills.md).
+
+## 11. Historial del documento
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Línea base técnica retrospectiva inicial |
+| 1.1.0 | 2026-12-10 | Actualización para WorkForge 3.6.0 |

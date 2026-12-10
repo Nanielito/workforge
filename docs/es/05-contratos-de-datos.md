@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | Borrador |
-| Versión | 1.0.0 |
-| Producto objetivo | WorkForge 2.5.x |
-| Última actualización | 2026-10-19 |
+| Versión | 1.1.0 |
+| Producto objetivo | WorkForge 3.6.0 |
+| Última actualización | 2026-12-10 |
 
 ## 1. Convenciones
 
@@ -32,7 +32,9 @@ los metadatos reconocidos usan sintaxis `Key: value`.
 | `- Task` | Cero o más | Entradas `WorkTask` ordenadas |
 | Otra línea no vacía | Cero o más | Descripción unida con saltos de línea |
 
-Una aparición posterior del mismo metadato reemplaza la anterior. La sintaxis
+Una aparición posterior de metadatos ordinarios reemplaza la anterior. `ID` y
+`Depends_on` no se pueden repetir. Las referencias técnicas se acumulan en
+orden de entrada y se eliminan duplicados. La sintaxis
 de checkbox Markdown no tiene significado especial; las tareas usan `- `.
 
 ## 3. DAT-002 — Requirement y WorkTask
@@ -134,14 +136,19 @@ Cero coincidencias falla. Múltiples coincidencias fallan en vez de elegir una.
 
 ## 9. Compatibilidad
 
-Dentro de la versión mayor 2, campos y significados existentes deben continuar
+Dentro de una misma versión mayor, campos y significados existentes deben continuar
 siendo legibles. Campos opcionales aditivos pueden llegar en una versión menor.
 Renombres, eliminaciones, cambios de defaults, directorios o matching requieren
 revisión explícita y pueden necesitar una versión mayor.
 
-## 10. Historial del documento
+## 10. Incorporaciones de WorkForge 3.6.0
+
+La entrada v3 también acepta campos repetibles `Technical reference:`, `ID:`, `Depends_on:` e IDs estables de tarea (`- [id: task-key] Título`). `preview.json` omite las extensiones opcionales ausentes. La creación añade `requirement_id` y `depends_on` a los elementos guardados cuando existen. La recuperación usa esos campos. `documentation-impacts/*.json` conserva registros locales `DocumentationImpact` con `provider`, `item_id`, `document`, `reason`, `provenance` y `evidence` anulable. Consulta el [formato de entrada](../../README.md#input-format) y la [migración a v3](../../README.md#migrating-from-v2-to-v3).
+
+## 11. Historial del documento
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Contratos iniciales de entrada, modelos, workspace y artefactos |
+| 1.1.0 | 2026-12-10 | Actualización para WorkForge 3.6.0 |
 

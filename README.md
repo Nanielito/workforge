@@ -124,6 +124,7 @@ GitHub Actions runs on pull requests and pushes to `main`.
 - [Documentation map](https://github.com/Nanielito/workforge/blob/main/docs/README.md)
 - [Technical baseline in English](https://github.com/Nanielito/workforge/blob/main/docs/en/README.md)
 - [Línea base técnica en español](https://github.com/Nanielito/workforge/blob/main/docs/es/README.md)
+- [WorkForge 3.6.0 documentation review](docs/review-3.6.0.md)
 
 Provider references:
 
@@ -296,6 +297,19 @@ runs for that commit. This command reads check runs; commit statuses and merge
 requirements are outside its output. It uses the GitHub repository and token
 configured in the workspace. For fine-grained tokens, grant Pull requests and
 Checks read access. [GitHub pull request API](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request) · [GitHub check runs API](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference)
+
+List open pull requests for a branch, then preview a pull request if needed:
+
+```bash
+workforge pr-list --workspace .workforge --head feature/example --base main
+workforge pr-create --workspace .workforge --head feature/example --base main \
+  --title "Example change" --body-file pr.md
+```
+
+The preview reads the UTF-8 body file locally. Push the branch before creating
+the pull request. Review the preview, then repeat the command with `--execute`
+using credentials with Pull requests write access. WorkForge reuses an open
+pull request for the same head and base. The command does not push or merge.
 
 Record a local suggestion to review documentation for a saved item:
 
