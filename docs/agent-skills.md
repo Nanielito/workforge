@@ -143,6 +143,33 @@ head commit and report GitHub checks separately from local tests. Include a
 saved source for local technical references, or use an exact GitHub issue
 number with direct lookup.
 
+## Delegate implementation and review
+
+Give the implementer one tracked item, its acceptance criteria, the relevant
+entry points, and the required checks. Give the reviewer the scoped diff and
+implementation handoff in a separate session. When Ponytail full is active,
+carry that mode into the delegated task. Start with targeted reads and bounded
+command output. Limit each command to the relevant files and lines before
+running it. Expand the search when a criterion needs more evidence.
+
+Follow the repository's RTK guidance for routine checks when RTK is available.
+Use the original command for full diagnostics, exact output, or when RTK is
+unavailable. In the handoff, record the commands and results with the checked
+commit or, for unstaged changes, the base commit and a fingerprint of the scoped
+diff including any new task files.
+
+The reviewer matches the revision or diff before reusing evidence, independently
+checks the acceptance criteria, and repeats a focused test when it adds evidence.
+On a follow-up pass, review the correction and any criteria it could affect.
+Reuse a passing full-suite result for the same verified diff when repository
+policy permits. Repository-required checks and publication approvals still apply.
+
+When measuring, compare the same task, starting revision, model, and required
+checks. Record input tokens, the cached portion, and output tokens for each
+session when the runtime exposes them. Record commands and repeated checks
+separately. Use those counts as workflow evidence when token metrics are
+unavailable.
+
 ## Check specification coverage
 
 Install the [`workforge-coverage` skill](../skills/workforge-coverage/SKILL.md)
