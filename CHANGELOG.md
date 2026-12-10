@@ -1,3 +1,13 @@
+## [3.6.0] - 2026-12-10
+
+### 🚀 Features
+
+- *(skills)* Capture research evidence and follow repository RTK guidance
+
+### 📚 Documentation
+
+- Document optional RTK usage for pytest
+- *(skills)* Document closure after investigation
 ## [3.5.0] - 2026-12-09
 
 ### 🚀 Features
@@ -22,6 +32,10 @@
 ### 🧪 Testing
 
 - *(github)* Verify pull request discovery
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.5.0
 ## [3.4.1] - 2026-12-05
 
 ### 🐛 Bug Fixes
