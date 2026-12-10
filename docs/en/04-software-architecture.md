@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Status | Draft |
-| Version | 1.0.0 |
-| Product target | WorkForge 2.5.x |
-| Last updated | 2026-10-19 |
+| Version | 1.1.0 |
+| Product target | WorkForge 3.6.0 |
+| Last updated | 2026-12-10 |
 
 ## 1. Drivers
 
@@ -138,9 +138,14 @@ Provider-specific recovery details belong in each provider design.
 - A saved-format or CLI breaking change requires a major release and migration plan.
 - Continuous synchronization, a database, or concurrent writes require a new architectural decision.
 
-## 10. Document history
+## 10. WorkForge 3.6.0 additions
+
+Dependency validation lives in `core/dependencies.py` and task identity in `core/tasks.py`. Creation writes items before dependency links. Recovery reconciles links from the saved mapping. Setup and credential prompts use `providers/setup.py` and `credentials.py`. Documentation impact records are local. GitHub pull request preview makes no provider request.
+
+## 11. Document history
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Initial architecture reconstructed from WorkForge 2.5.x |
+| 1.1.0 | 2026-12-10 | Refresh for WorkForge 3.6.0 |
 

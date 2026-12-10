@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Status | Draft |
-| Version | 1.0.0 |
-| Product target | WorkForge 2.5.x |
-| Last updated | 2026-10-19 |
+| Version | 1.1.0 |
+| Product target | WorkForge 3.6.0 |
+| Last updated | 2026-12-10 |
 
 ## 1. Actors
 
@@ -91,8 +91,13 @@
 3. It omits credentials and authorization material.
 4. If a partial remote item exists, the error identifies a safe recovery target when available.
 
-## 10. Document history
+## 10. WorkForge 3.6.0 additions
+
+Use `setup` for provider destination settings and `setup-credentials` to enter missing credentials locally. For recovery, use `resume-dependencies` after a link failure with saved items. GitHub also supports direct issue context and explicit pull request creation. See [CLI usage](../../README.md#cli-usage).
+
+## 11. Document history
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Initial use cases for WorkForge 2.5.x |
+| 1.1.0 | 2026-12-10 | Refresh for WorkForge 3.6.0 |

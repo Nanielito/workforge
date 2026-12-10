@@ -9,9 +9,6 @@ outside the scope.
 
 ## Authentication and configuration
 
-WorkForge sends `TRELLO_API_KEY` and `TRELLO_API_TOKEN` as Trello API query
-parameters.
-
 ```yaml
 providers:
   trello:
@@ -54,9 +51,10 @@ completion state of tasks with unchanged titles; other checklists are preserved.
 
 ## Provider operations
 
-- `check`: validate required local configuration.
+- `check`: validate local settings and verify read access to an open destination list.
 - `create_requirement`: create a card with mapped labels and a `Tasks` checklist.
-- `get_item_status`: read card state and all checklist items.
+- `get_item_status`: read card state and checklist items, excluding marked WorkForge dependency links.
+- `add_dependency`: add a marked prerequisite link and a backlink. These links are informational.
 - `update_requirement_tasks`: rebuild managed tasks while preserving completion.
 - `complete_task`: complete one checklist item.
 - `comment_item`: add a card comment.

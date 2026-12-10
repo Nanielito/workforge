@@ -9,10 +9,12 @@ for WorkForge.
 
 | Field | Value |
 | --- | --- |
-| Documentation version | 1.0.0-draft |
-| Product target | WorkForge 2.5.x |
+| Documentation version | 1.1.0-draft |
+| Product target | WorkForge 3.6.0 |
 | Canonical language | English; synchronized Spanish translation |
-| Last synchronized | 2026-10-19 |
+| Last synchronized | 2026-12-10 |
+
+See the [3.6.0 review](review-3.6.0.md) for implementation evidence and open gaps.
 
 ## Documentation map
 
@@ -28,6 +30,7 @@ for WorkForge.
 Supporting references remain in English:
 
 - [Distribution and release guide](distribution.md)
+- [Agent skills and workflows](agent-skills.md)
 - [WorkForge setup skill design](setup-workforge-skill-design.md)
 - [WorkForge skill authoring checklist](skill-authoring.md)
 - [GitHub provider design](github-provider-design.md)

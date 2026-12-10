@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Status | Draft |
-| Version | 1.0.0 |
-| Product target | WorkForge 2.5.x |
-| Last updated | 2026-10-19 |
+| Version | 1.1.0 |
+| Product target | WorkForge 3.6.0 |
+| Last updated | 2026-12-10 |
 
 ## 1. Purpose
 
@@ -83,8 +83,13 @@ Additional providers, organization-owned GitHub Projects, richer requirement
 formats, continuous synchronization, and machine protocols require evidence and
 an explicit contract change before adoption.
 
-## 10. Document history
+## 10. WorkForge 3.6.0 additions
+
+WorkForge also supports dependency tracking, direct GitHub issue and pull request workflows, and an optional suite of agent skills. See the [skills guide](../agent-skills.md).
+
+## 11. Document history
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Initial retrospective technical baseline |
+| 1.1.0 | 2026-12-10 | Refresh for WorkForge 3.6.0 |

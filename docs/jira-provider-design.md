@@ -60,6 +60,9 @@ are read or changed by `status` and `complete-task`.
 - `create_requirement`: create one issue with ADF description, labels, version,
   and managed tasks.
 - `get_item_status`: read issue state and managed tasks.
+- `update_requirement_tasks`: synchronize the managed ADF task list and preserve completion.
+- `claim_item`: assign the issue to an account ID or resolve `@me`.
+- `add_dependency`: create a native Jira issue link using the configured link type and inward label.
 - `complete_task`: update one managed task marker in the description.
 - `comment_item`: add an ADF paragraph comment.
 - `move_item`: select an available transition by ID, name, or configured target

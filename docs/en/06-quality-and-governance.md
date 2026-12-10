@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Status | Draft |
-| Version | 1.0.0 |
-| Product target | WorkForge 2.5.x |
-| Last updated | 2026-10-19 |
+| Version | 1.1.0 |
+| Product target | WorkForge 3.6.0 |
+| Last updated | 2026-12-10 |
 
 ## 1. Strategy
 
@@ -103,9 +103,14 @@ defines product-level quality and governance.
 - **Release gate:** tests, build, metadata verification, tag, and artifacts agree.
 - **Documentation gate:** canonical and translated baselines remain synchronized.
 
-## 10. Document history
+## 10. WorkForge 3.6.0 additions
+
+Use the [agent skills guide](../agent-skills.md) for delivery evidence and the [distribution guide](../distribution.md) for packaging and release verification.
+
+## 11. Document history
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0.0 | 2026-10-19 | Initial quality and governance baseline |
+| 1.1.0 | 2026-12-10 | Refresh for WorkForge 3.6.0 |
 
