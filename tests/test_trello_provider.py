@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
-from workforge.providers.base import DependencyError
+from workforge.providers.base import CreationError, DependencyError
 from workforge.providers.trello import (
     TrelloProvider,
     _build_description,
@@ -61,6 +61,36 @@ def test_check_reports_invalid_destinations_without_exposing_credentials(status_
     assert "example-key" not in result.message
     assert "example-token" not in caplog.text
     assert "example-key" not in caplog.text
+
+
+@pytest.mark.parametrize("failure_path", ["/1/cards", "/1/cards/card-1/checklists", "/1/checklists/tasks-1/checkItems"])
+def test_create_write_failures_keep_response_credentials_out_of_errors_and_logs(failure_path, caplog) -> None:
+    credentials = {"TRELLO_API_KEY": "synthetic-card-key", "TRELLO_API_TOKEN": "synthetic-card-token"}
+    authorization = 'OAuth oauth_consumer_key="synthetic-card-key", oauth_token="synthetic-card-token"'
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/1/cards":
+            if failure_path == request.url.path:
+                return httpx.Response(403, text=f"Authorization: {authorization}")
+            return httpx.Response(201, json={"id": "card-1", "shortUrl": "https://trello.com/c/card-1"})
+        if request.url.path == failure_path:
+            return httpx.Response(403, text=f"Authorization: {authorization}")
+        return httpx.Response(201, json={"id": "tasks-1"})
+
+    provider = TrelloProvider(
+        {"list_id": "list-1"}, credentials, transport=httpx.MockTransport(respond),
+    )
+    requirement = Requirement(title="Example", tasks=[WorkTask(title="Write tests")])
+    with caplog.at_level("INFO", logger="httpx"):
+        expected_error = httpx.HTTPStatusError if failure_path == "/1/cards" else CreationError
+        with pytest.raises(expected_error) as error:
+            asyncio.run(provider.create_requirement(requirement))
+
+    assert any(record.name == "httpx" and failure_path in record.getMessage() for record in caplog.records)
+    assert "authorization" not in caplog.text.lower()
+    for value in (*credentials.values(), authorization):
+        assert value not in str(error.value)
+        assert value not in caplog.text
 
 
 def test_check_validates_local_configuration_before_the_request() -> None:

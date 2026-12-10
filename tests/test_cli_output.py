@@ -258,7 +258,10 @@ def test_create_saves_github_issue_when_adding_it_to_project_fails(tmp_path, mon
     assert json.loads((tmp_path / "output/requirements/items.json").read_text()) == created
 
 
-@pytest.mark.parametrize("failure_path", ["/1/cards/card-12/checklists", "/1/checklists/tasks-12/checkItems"])
+@pytest.mark.parametrize(
+    "failure_path",
+    ["/1/cards", "/1/cards/card-12/checklists", "/1/checklists/tasks-12/checkItems"],
+)
 def test_create_saves_trello_card_when_writing_its_tasks_fails(tmp_path, monkeypatch, failure_path) -> None:
     (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: trello\n")
     source = tmp_path / "requirements.md"
@@ -272,9 +275,23 @@ def test_create_saves_trello_card_when_writing_its_tasks_fails(tmp_path, monkeyp
         paths.append(path)
         if path == "/1/cards":
             assert json.loads(request.content)["name"] == "First card"
+            if path == failure_path:
+                return httpx.Response(
+                    403,
+                    text=(
+                        'Authorization: OAuth oauth_consumer_key="synthetic-card-key", '
+                        'oauth_token="synthetic-card-token"'
+                    ),
+                )
             return httpx.Response(201, json={"id": "card-12", "shortUrl": url})
         if path == failure_path:
-            return httpx.Response(403, text=request.headers["Authorization"])
+            return httpx.Response(
+                403,
+                text=(
+                    'Authorization: OAuth oauth_consumer_key="synthetic-card-key", '
+                    'oauth_token="synthetic-card-token"'
+                ),
+            )
         assert path == "/1/cards/card-12/checklists"
         return httpx.Response(201, json={"id": "tasks-12"})
 
@@ -286,12 +303,26 @@ def test_create_saves_trello_card_when_writing_its_tasks_fails(tmp_path, monkeyp
     monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
     result = CliRunner().invoke(app, ["create", str(source), "-w", str(tmp_path), "--execute", "--save"])
 
-    assert paths[:2] == ["/1/cards", "/1/cards/card-12/checklists"]
-    assert paths[-1] == failure_path
+    expected_paths = {
+        "/1/cards": ["/1/cards"],
+        "/1/cards/card-12/checklists": ["/1/cards", failure_path],
+        "/1/checklists/tasks-12/checkItems": ["/1/cards", "/1/cards/card-12/checklists", failure_path],
+    }
+    assert paths == expected_paths[failure_path]
     assert result.exit_code == 1, result.output
-    assert "Creating item 1 of 2 failed. Trello card created, but writing its task checklist failed." in result.stderr
+    expected_detail = (
+        "Check provider state before retrying."
+        if failure_path == "/1/cards"
+        else "Trello card created, but writing its task checklist failed."
+    )
+    assert f"Creating item 1 of 2 failed. {expected_detail}" in result.stderr
     assert "synthetic-card-key" not in result.output
     assert "synthetic-card-token" not in result.output
+    assert 'Authorization: OAuth' not in result.output
+    if failure_path == "/1/cards":
+        assert not result.stdout
+        assert not (tmp_path / "output").exists()
+        return
     created = [{"provider": "trello", "id": "card-12", "url": url, "title": "First card", "requirement_id": "first"}]
     assert json.loads(result.stdout) == created
     assert json.loads((tmp_path / "output/requirements/items.json").read_text()) == created
