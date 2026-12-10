@@ -8,7 +8,7 @@ from getpass import GetPassWarning, getpass
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, mkdtemp
 from typing import Any
 
 import typer
@@ -19,7 +19,7 @@ from workforge.core.dependencies import SavedDependencyItem, load_dependency_pai
 from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
-from workforge.providers.base import DependencyError, ItemLookupError
+from workforge.providers.base import CreationError, DependencyError, ItemLookupError
 from workforge.providers.registry import build_provider, dependency_preview_note, describe_destination
 from workforge.providers.setup import SETUP_CREDENTIALS, parse_setup_settings
 
@@ -469,20 +469,33 @@ async def _create(
     if any(item.depends_on for item in requirements) and not provider.supports_dependencies:
         raise typer.BadParameter(f"{selected_provider} does not support dependency synchronization.")
 
-    items = [await provider.create_requirement(requirement) for requirement in requirements]
-    by_ref = {
-        requirement.requirement_id: item
-        for requirement, item in zip(requirements, items)
-        if requirement.requirement_id is not None
-    }
+    items = []
+    by_ref = {}
     created = []
-    for requirement, item in zip(requirements, items):
-        result = item.model_dump()
+    for position, requirement in enumerate(requirements, start=1):
+        try:
+            item = await provider.create_requirement(requirement)
+        except Exception as error:
+            detail = "Check provider state before retrying."
+            if isinstance(error, CreationError):
+                detail = str(error)
+                if error.item is not None:
+                    created.append(_created_item_reference(requirement, error.item))
+            typer.echo(f"Creating item {position} of {len(requirements)} failed. {detail}", err=True)
+            if created:
+                _echo_json(created)
+                if save:
+                    try:
+                        path = _save_partial_creation(runtime.path, input_file, created)
+                    except OSError:
+                        typer.echo("Could not save partial items locally. Keep the item references printed above.", err=True)
+                    else:
+                        typer.echo(f"Saved {path}", err=True)
+            raise typer.Exit(1) from None
+        items.append(item)
         if requirement.requirement_id is not None:
-            result["requirement_id"] = requirement.requirement_id
-        if requirement.depends_on:
-            result["depends_on"] = requirement.depends_on
-        created.append(result)
+            by_ref[requirement.requirement_id] = item
+        created.append(_created_item_reference(requirement, item))
 
     for requirement, item in zip(requirements, items):
         for ref in requirement.depends_on:
@@ -503,6 +516,15 @@ async def _create(
     _echo_json(created)
     if save:
         _save_output(runtime.path, input_file, "items.json", created)
+
+
+def _created_item_reference(requirement: Requirement, item: CreatedItem) -> dict[str, Any]:
+    result = item.model_dump()
+    if requirement.requirement_id is not None:
+        result["requirement_id"] = requirement.requirement_id
+    if requirement.depends_on:
+        result["depends_on"] = requirement.depends_on
+    return result
 
 
 async def _update(
@@ -1125,6 +1147,28 @@ installation, provider configuration, and the complete command reference.
 def _project_workspace_gitignore_block(workspace_path: Path) -> str:
     workspace_ref = workspace_path.name if workspace_path.is_absolute() else workspace_path.as_posix().rstrip("/")
     return f"{workspace_ref}/.env\n{workspace_ref}/output/\n"
+
+
+def _save_partial_creation(workspace: Path, input_file: Path, items: list[dict[str, Any]]) -> Path:
+    output_dir = _output_dir_for(workspace, input_file)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    path = output_dir / "items.json"
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_dir, delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+        try:
+            temporary.write(json.dumps(items, indent=2) + "\n")
+            temporary.close()
+            # Publish the complete map without replacing an existing batch.
+            try:
+                path.hardlink_to(temporary_path)
+            except OSError:
+                prefix = f"{_slugify(output_dir.name)[:80]}-partial-"
+                recovery_dir = Path(mkdtemp(prefix=prefix, dir=output_dir.parent))
+                path = recovery_dir / "items.json"
+                temporary_path.replace(path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+    return path
 
 
 def _save_output(workspace_path: Path, input_file: Path, filename: str, payload: Any) -> Path:

@@ -5,7 +5,7 @@ import httpx
 
 from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
-from workforge.providers.base import DependencyError, PlanningProvider
+from workforge.providers.base import CreationError, DependencyError, PlanningProvider
 
 
 class JiraProvider(PlanningProvider):
@@ -93,7 +93,7 @@ class JiraProvider(PlanningProvider):
 
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
         if error := self._configuration_error():
-            raise RuntimeError(error)
+            raise CreationError(error)
 
         fields: dict[str, Any] = {
             "project": {"key": self.project_key},

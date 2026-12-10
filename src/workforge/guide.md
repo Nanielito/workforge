@@ -32,8 +32,12 @@ Use `preview` or `create --dry-run` to guarantee a preview.
 Use `create --dry-run --summary` to show the destination, titles, tasks,
 and the local path that a saved publication would write.
 `create --execute --save` saves provider references as
-`.workforge/output/plan/items.json`. Check saved references and provider
-state before retrying a failed create. A retry can duplicate items.
+`.workforge/output/plan/items.json`. If creation fails partway through,
+the command exits with status 1 and prints the confirmed references. With
+`--save`, it reports where it saved them, using a separate output directory if
+the usual mapping already exists. Check the references and provider state
+before creating the remaining items. Retrying the whole batch can create
+duplicates. Add any missing prerequisite references before reconciling links.
 Use `workforge resume-dependencies plan.md --workspace .workforge` to preview
 the saved dependency pairs locally. Run it with `--execute` to reconcile those
 links without creating items. Keep `items.json` to retry failed links.

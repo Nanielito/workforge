@@ -4,7 +4,7 @@ import httpx
 
 from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
-from workforge.providers.base import DependencyError, PlanningProvider
+from workforge.providers.base import CreationError, DependencyError, PlanningProvider
 
 
 _DEPENDENCIES = "Dependencies (WorkForge)"
@@ -72,21 +72,25 @@ class TrelloProvider(PlanningProvider):
 
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
         if error := self._configuration_error():
-            raise RuntimeError(error)
+            raise CreationError(error)
 
         async with self._client() as client:
             card = await self._create_card(client, requirement)
+            item = CreatedItem(
+                provider=self.name,
+                id=card["id"],
+                url=card.get("shortUrl") or card.get("url"),
+                title=requirement.title,
+            )
             if requirement.tasks:
-                checklist = await self._create_checklist(client, card["id"])
-                for task in requirement.tasks:
-                    await self._create_check_item(client, checklist["id"], task_text(task))
+                try:
+                    checklist = await self._create_checklist(client, item.id)
+                    for task in requirement.tasks:
+                        await self._create_check_item(client, checklist["id"], task_text(task))
+                except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                    raise CreationError("Trello card created, but writing its task checklist failed.", item) from None
 
-        return CreatedItem(
-            provider=self.name,
-            id=card["id"],
-            url=card.get("shortUrl") or card.get("url"),
-            title=requirement.title,
-        )
+        return item
 
     async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
         if error := self._configuration_error():

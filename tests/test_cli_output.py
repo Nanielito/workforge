@@ -1,6 +1,8 @@
+import errno
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 from rich.text import Text
 from typer.testing import CliRunner
@@ -8,6 +10,9 @@ from typer.testing import CliRunner
 from workforge.cli import _output_dir_for, _output_ref_for, _save_output, app
 from workforge.models import CreatedItem
 from workforge.providers.base import DependencyError
+from workforge.providers.github import GitHubProvider
+from workforge.providers.jira import JiraProvider
+from workforge.providers.trello import TrelloProvider
 
 
 def test_guide_is_discoverable_and_runs_without_a_workspace(tmp_path, monkeypatch) -> None:
@@ -130,6 +135,185 @@ def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, l
     assert saved[0]["depends_on"] == ["api"]
     assert saved[1]["requirement_id"] == "api"
     assert saved[2] == {"provider": "fake", "id": "3", "url": None, "title": "Legacy"}
+
+
+@pytest.mark.parametrize(
+    ("failure_position", "save_mode"),
+    [(1, "save"), (2, "no-save"), (2, "save"), (2, "existing"), (2, "no-hard-links"), (2, "unwritable")],
+)
+def test_create_reports_partial_batch_and_saves_recoverable_items(tmp_path, monkeypatch, failure_position, save_mode) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: jira\n")
+    source = tmp_path / "release.plan.md"
+    source.write_text("## Frontend\nID: web\nDepends_on: api\n## API\nID: api\n## Legacy\n")
+    output = tmp_path / "output"
+    items_path = output / "release.plan/items.json"
+    previous = '[{"provider": "jira", "id": "WF-27", "title": "Previous batch"}]\n'
+    if save_mode == "existing":
+        items_path.parent.mkdir(parents=True)
+        items_path.write_text(previous)
+    if save_mode == "unwritable":
+        output.write_text("This file prevents saving output.")
+    if save_mode == "no-hard-links":
+        def reject_hard_link(*args):
+            raise OSError(errno.EOPNOTSUPP, "Hard links unavailable")
+
+        monkeypatch.setattr(Path, "hardlink_to", reject_hard_link)
+    submitted = []
+    auth = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            assert request.url.path == "/rest/api/3/issue/WF-12"
+            return httpx.Response(200, json={"key": "WF-12", "fields": {"summary": "Frontend"}})
+        assert (request.method, request.url.path) == ("POST", "/rest/api/3/issue")
+        submitted.append(json.loads(request.content)["fields"]["summary"])
+        if len(submitted) == failure_position:
+            auth.append(request.headers["Authorization"])
+            return httpx.Response(403, json={"errorMessages": [f"Authorization: {auth[-1]} synthetic-api-token"]})
+        return httpx.Response(201, json={"key": "WF-12"})
+
+    provider = JiraProvider(
+        {"site_url": "https://example.atlassian.net", "project_key": "WF", "issue_type": "Task"},
+        {"JIRA_EMAIL": "user@example.com", "JIRA_API_TOKEN": "synthetic-api-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    runner = CliRunner()
+    flags = [] if save_mode == "no-save" else ["--save"]
+    result = runner.invoke(app, ["create", str(source), "-w", str(tmp_path), "--execute", *flags])
+    assert submitted == ["Frontend", "API"][:failure_position]
+    assert result.exit_code == 1, result.output
+    assert f"Creating item {failure_position} of 3 failed." in result.stderr
+    assert "synthetic-api-token" not in result.output
+    assert "Authorization" not in result.output
+    assert auth[0] not in result.output
+
+    if failure_position == 1:
+        assert not result.stdout
+        assert not output.exists()
+        return
+
+    created = json.loads(result.stdout)
+    assert created == [{
+        "provider": "jira",
+        "id": "WF-12",
+        "url": "https://example.atlassian.net/browse/WF-12",
+        "title": "Frontend",
+        "requirement_id": "web",
+        "depends_on": ["api"],
+    }]
+    if save_mode == "no-save":
+        assert not output.exists()
+        return
+    if save_mode == "unwritable":
+        assert "Could not save partial items locally." in result.stderr
+        return
+    if save_mode == "existing":
+        assert items_path.read_text() == previous
+    if save_mode in {"existing", "no-hard-links"}:
+        (items_path,) = output.glob("release-plan-partial-*/items.json")
+        saved_source = items_path.parent.name
+    else:
+        saved_source = str(source)
+    assert json.loads(items_path.read_text()) == created
+    assert f"Saved {items_path}" in result.stderr
+
+    status = runner.invoke(app, ["status", saved_source, "-w", str(tmp_path)])
+    assert status.exit_code == 0, status.output
+    assert [item["id"] for item in json.loads(status.stdout)] == ["WF-12"]
+
+
+def test_create_saves_github_issue_when_adding_it_to_project_fails(tmp_path, monkeypatch) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: github\n")
+    source = tmp_path / "requirements.md"
+    source.write_text("## First issue\nID: first\n## Second issue\n")
+    url = "https://github.com/owner/workforge/issues/12"
+    paths = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        payload = json.loads(request.content)
+        if request.url.path == "/repos/owner/workforge/issues":
+            assert payload["title"] == "First issue"
+            return httpx.Response(201, json={"number": 12, "node_id": "issue-node", "html_url": url})
+        assert request.url.path == "/graphql"
+        if "addProjectV2ItemById" in payload["query"]:
+            return httpx.Response(200, json={"errors": [{"message": request.headers["Authorization"]}]})
+        return httpx.Response(200, json={"data": {"user": {"projectV2": {"id": "project-node"}}}})
+
+    provider = GitHubProvider(
+        {"owner": "owner", "repository": "workforge", "project_number": 1},
+        {"GITHUB_TOKEN": "synthetic-project-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    result = CliRunner().invoke(app, ["create", str(source), "-w", str(tmp_path), "--execute", "--save"])
+
+    assert paths == ["/graphql", "/repos/owner/workforge/issues", "/graphql"]
+    assert result.exit_code == 1, result.output
+    assert f"Creating item 1 of 2 failed. Issue created at {url}, but adding it to GitHub Project v2 failed." in result.stderr
+    assert "synthetic-project-token" not in result.output
+    created = [{"provider": "github", "id": "12", "url": url, "title": "First issue", "requirement_id": "first"}]
+    assert json.loads(result.stdout) == created
+    assert json.loads((tmp_path / "output/requirements/items.json").read_text()) == created
+
+
+@pytest.mark.parametrize("failure_path", ["/1/cards/card-12/checklists", "/1/checklists/tasks-12/checkItems"])
+def test_create_saves_trello_card_when_writing_its_tasks_fails(tmp_path, monkeypatch, failure_path) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: trello\n")
+    source = tmp_path / "requirements.md"
+    source.write_text("## First card\nID: first\n- Write tests\n## Second card\n")
+    url = "https://trello.com/c/card-12"
+    paths = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        path = request.url.path
+        paths.append(path)
+        if path == "/1/cards":
+            assert json.loads(request.content)["name"] == "First card"
+            return httpx.Response(201, json={"id": "card-12", "shortUrl": url})
+        if path == failure_path:
+            return httpx.Response(403, text=request.headers["Authorization"])
+        assert path == "/1/cards/card-12/checklists"
+        return httpx.Response(201, json={"id": "tasks-12"})
+
+    provider = TrelloProvider(
+        {"list_id": "list-1"},
+        {"TRELLO_API_KEY": "synthetic-card-key", "TRELLO_API_TOKEN": "synthetic-card-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    result = CliRunner().invoke(app, ["create", str(source), "-w", str(tmp_path), "--execute", "--save"])
+
+    assert paths[:2] == ["/1/cards", "/1/cards/card-12/checklists"]
+    assert paths[-1] == failure_path
+    assert result.exit_code == 1, result.output
+    assert "Creating item 1 of 2 failed. Trello card created, but writing its task checklist failed." in result.stderr
+    assert "synthetic-card-key" not in result.output
+    assert "synthetic-card-token" not in result.output
+    created = [{"provider": "trello", "id": "card-12", "url": url, "title": "First card", "requirement_id": "first"}]
+    assert json.loads(result.stdout) == created
+    assert json.loads((tmp_path / "output/requirements/items.json").read_text()) == created
+
+
+@pytest.mark.parametrize(
+    ("provider", "credential_name"),
+    [("github", "GITHUB_TOKEN"), ("jira", "JIRA_API_TOKEN"), ("trello", "TRELLO_API_TOKEN")],
+)
+def test_create_reports_missing_provider_configuration(tmp_path, monkeypatch, provider, credential_name) -> None:
+    (tmp_path / "workforge.yaml").write_text(f"name: demo\ndefault_provider: {provider}\n")
+    source = tmp_path / "requirements.md"
+    source.write_text("## First item\n")
+    monkeypatch.delenv(credential_name, raising=False)
+
+    result = CliRunner().invoke(app, ["create", str(source), "-w", str(tmp_path), "--execute", "--save"])
+
+    assert result.exit_code == 1, result.output
+    assert "Missing configuration:" in result.stderr
+    assert credential_name in result.stderr
+    assert not result.stdout
+    assert not (tmp_path / "output").exists()
 
 
 def test_output_dir_for_uses_input_stem_under_workspace_output() -> None:
