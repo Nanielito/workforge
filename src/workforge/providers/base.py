@@ -3,6 +3,14 @@ from abc import ABC, abstractmethod
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement
 
 
+class CreationError(RuntimeError):
+    """Safe creation diagnostic, optionally carrying a confirmed provider item."""
+
+    def __init__(self, message: str, item: CreatedItem | None = None):
+        super().__init__(message)
+        self.item = item
+
+
 class DependencyError(RuntimeError):
     """Dependency failure whose message is safe to show to the user."""
 

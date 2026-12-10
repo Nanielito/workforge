@@ -202,6 +202,21 @@ Save created provider items:
 workforge create workspaces/trello-example/inbox/sample-requirements.md --workspace workspaces/trello-example --provider trello --execute --save
 ```
 
+If a later creation fails, `create` exits with status 1, reports the failed
+item's position in the input, and prints the confirmed creations and their
+provider IDs as JSON. With `--save`, it saves those references to `items.json`
+and reports the path. If the usual mapping already exists, the partial mapping
+gets a separate output directory. Pass that directory's name to commands such
+as `status` to read the partial batch. Confirmed references also include a
+GitHub issue that could not be added to its Project or a Trello card whose task
+checklist could not be written.
+
+Check the saved references and provider state before creating the remaining
+items. A failed request may have created an item in the provider, and retrying
+the whole input can duplicate items. A partial mapping can refer to a prerequisite
+that has yet to be created. Add its reference to the mapping before using
+`resume-dependencies` to reconcile the links.
+
 Preview task-list updates for items matched by requirement title, then apply them:
 
 ```bash

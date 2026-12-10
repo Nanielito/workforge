@@ -15,7 +15,7 @@ from workforge.models import (
     Requirement,
     TaskStatus,
 )
-from workforge.providers.base import DependencyError, ItemLookupError, PlanningProvider
+from workforge.providers.base import CreationError, DependencyError, ItemLookupError, PlanningProvider
 
 
 _CHECK_QUERY = """
@@ -170,7 +170,8 @@ class GitHubProvider(PlanningProvider):
         )
 
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
-        self._require_configuration()
+        if error := self._configuration_error():
+            raise CreationError(error)
 
         async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
             project_id = await self._get_project_id(client)
@@ -189,19 +190,21 @@ class GitHubProvider(PlanningProvider):
             )
             response.raise_for_status()
             issue = response.json()
+            item = CreatedItem(
+                provider=self.name,
+                id=str(issue["number"]),
+                url=issue.get("html_url"),
+                title=issue.get("title") or requirement.title,
+            )
             try:
                 await self._add_issue_to_project(client, project_id, issue["node_id"])
-            except (httpx.HTTPError, RuntimeError, ValueError) as error:
-                raise RuntimeError(
-                    f"Issue created at {issue.get('html_url', '')}, but adding it to GitHub Project v2 failed: {error}"
-                ) from error
+            except (httpx.HTTPError, RuntimeError, ValueError, KeyError, TypeError):
+                location = f" at {item.url}" if item.url else f" as #{item.id}"
+                raise CreationError(
+                    f"Issue created{location}, but adding it to GitHub Project v2 failed.", item
+                ) from None
 
-        return CreatedItem(
-            provider=self.name,
-            id=str(issue["number"]),
-            url=issue.get("html_url"),
-            title=issue.get("title") or requirement.title,
-        )
+        return item
 
     async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
         self._require_configuration()
