@@ -384,6 +384,7 @@ class GitHubProvider(PlanningProvider):
                     pulls.extend(PullRequestSummary.model_validate({
                         "number": pull["number"], "url": pull["html_url"],
                         "head_ref": pull["head"]["ref"], "base_ref": pull["base"]["ref"],
+                        "draft": pull.get("draft", False),
                     }, strict=True) for pull in data)
                     if "next" not in response.links:
                         return pulls
@@ -397,24 +398,32 @@ class GitHubProvider(PlanningProvider):
             raise ItemLookupError("GitHub returned invalid pull request data.") from None
 
     async def create_pull_request(
-        self, head: str, base: str, title: str, body: str, *, execute: bool = False,
+        self, head: str, base: str, title: str, body: str, *, draft: bool = False, execute: bool = False,
     ) -> PullRequestDraft | PullRequestSummary:
         if not all(value.strip() for value in (head, base, title)):
             raise ItemLookupError("Provide non-empty head and base branches and a pull request title.")
         self._require_repository_lookup_configuration()
         repository = f"{self.owner}/{self.repository}"
         if not execute:
-            return PullRequestDraft(repository=repository, head_ref=head, base_ref=base, title=title, body=body)
+            return PullRequestDraft(repository=repository, head_ref=head, base_ref=base, title=title, body=body, draft=draft)
+
+        def resolve_existing(pull: PullRequestSummary) -> PullRequestSummary:
+            if draft and not pull.draft:
+                raise ItemLookupError(f"Pull request #{pull.number} already exists and is ready for review.")
+            return pull
 
         matches = await self.list_open_pull_requests(head, base)
         if matches:
-            return matches[0]
+            return resolve_existing(matches[0])
+        payload: dict[str, Any] = {"head": head, "base": base, "title": title, "body": body}
+        if draft:
+            payload["draft"] = True
         try:
             async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
                 response = await client.post(
                     f"https://api.github.com/repos/{repository}/pulls",
                     headers=self._rest_headers(),
-                    json={"head": head, "base": base, "title": title, "body": body},
+                    json=payload,
                 )
                 response.raise_for_status()
                 pull = response.json()
@@ -427,7 +436,7 @@ class GitHubProvider(PlanningProvider):
                 # GitHub can reject creation if another run opened the PR after our lookup.
                 matches = await self.list_open_pull_requests(head, base)
                 if matches:
-                    return matches[0]
+                    return resolve_existing(matches[0])
             raise ItemLookupError(
                 f"GitHub pull request creation failed (HTTP {error.response.status_code}). "
                 "Check branch names and token access."

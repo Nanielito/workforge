@@ -112,21 +112,25 @@ def test_pr_list_reports_safe_errors(workspace: Path, monkeypatch, status: int, 
     assert "workspace-example-token" not in result.output
 
 
+@pytest.mark.parametrize("draft", [False, True])
 @pytest.mark.parametrize(("mode", "expected_methods", "error_status"), [
     ("preview", [], None),
     ("create", ["GET", "POST"], None),
     ("existing", ["GET"], None),
+    ("existing-ready", ["GET"], None),
     ("race", ["GET", "POST", "GET"], None),
     ("invalid", ["GET", "POST", "GET"], 422),
     ("forbidden", ["GET", "POST"], 403),
 ])
 def test_pr_create_uses_workspace_and_requires_execute(
-    workspace: Path, monkeypatch, mode: str, expected_methods: list[str], error_status: int | None,
+    workspace: Path, monkeypatch, mode: str, expected_methods: list[str], error_status: int | None, draft: bool,
 ) -> None:
     body = "## Summary\n\nDescribe the change.\n"
     body_file = workspace / "pull-request.md"
     body_file.write_text(body, encoding="utf-8")
     payload = {"head": "feature/example", "base": "main", "title": "Example change", "body": body}
+    if draft:
+        payload["draft"] = True
     methods = []
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -137,13 +141,13 @@ def test_pr_create_uses_workspace_and_requires_execute(
         if request.method == "GET":
             assert request.url.params["head"] == "owner:feature/example"
             assert request.url.params["base"] == "main"
-            found = mode == "existing" or (mode == "race" and "POST" in methods)
-            return httpx.Response(200, json=[PULL] if found else [])
+            found = mode in ("existing", "existing-ready") or (mode == "race" and "POST" in methods)
+            return httpx.Response(200, json=[PULL | {"draft": draft and mode != "existing-ready"}] if found else [])
         assert request.method == "POST"
         assert json.loads(request.content) == payload
         if mode in ("race", "invalid", "forbidden"):
             return httpx.Response(403 if mode == "forbidden" else 422, json={"message": "private response detail"})
-        return httpx.Response(201, json=PULL)
+        return httpx.Response(201, json=PULL | {"draft": draft})
 
     monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
         config, env, transport=httpx.MockTransport(respond)
@@ -154,6 +158,8 @@ def test_pr_create_uses_workspace_and_requires_execute(
     ]
     if mode != "preview":
         args.append("--execute")
+    if draft:
+        args.append("--draft")
     result = CliRunner().invoke(app, args)
     assert methods == expected_methods
     if error_status is not None:
@@ -161,6 +167,10 @@ def test_pr_create_uses_workspace_and_requires_execute(
         assert f"GitHub pull request creation failed (HTTP {error_status})" in result.output
         assert "private response detail" not in result.output
         assert "workspace-example-token" not in result.output
+        return
+    if draft and mode == "existing-ready":
+        assert result.exit_code != 0
+        assert "Pull request #95 already exists and is ready for review." in result.output
         return
     assert result.exit_code == 0, result.output
     output = json.loads(result.stdout)
@@ -170,7 +180,7 @@ def test_pr_create_uses_workspace_and_requires_execute(
         assert output == {
             "repository": "owner/sample", "head_ref": payload["head"], "base_ref": payload["base"],
             "title": payload["title"], "body": body,
-        }
+        } | ({"draft": True} if draft else {})
 
 
 def test_pr_context_reads_paginated_checks_for_the_merged_pr_head_sha(workspace: Path, monkeypatch) -> None:

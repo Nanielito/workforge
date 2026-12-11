@@ -50,8 +50,10 @@ documentan en sus diseños y no se repiten aquí.
 | RF-039 | La recuperación de dependencias DEBE usar los IDs guardados y reconciliar enlaces sin recrear elementos. La previsualización NO DEBE contactar al proveedor. | CLI/proveedor |
 
 La creación de pull requests en GitHub DEBE previsualizarse localmente por
-defecto y requerir `--execute` para escribir en remoto (RF-046). Se DEBE
-reutilizar el pull request abierto con las mismas ramas de origen y destino.
+defecto y requerir `--execute` para escribir en remoto (RF-046). La opción
+`--draft` DEBE previsualizar o crear un borrador. Se DEBE reutilizar el pull
+request abierto con las mismas ramas de origen y destino, salvo que se haya
+pedido `--draft` y el PR existente esté listo para revisión.
 Consulta las [pruebas de pull requests](../../tests/test_pr_context.py).
 
 ## 5. Requisitos de proveedores

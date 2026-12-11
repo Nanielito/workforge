@@ -50,8 +50,9 @@ designs rather than repeated here.
 | RF-039 | Dependency recovery MUST use saved item IDs and reconcile links without recreating items. Preview MUST make no provider requests. | CLI/provider tests |
 
 GitHub pull request creation MUST preview locally by default and require
-`--execute` for a remote write (RF-046). An existing open pull request for the
-same head and base MUST be reused. See [pull request tests](../../tests/test_pr_context.py).
+`--execute` for a remote write (RF-046). The `--draft` option MUST preview or
+create a draft. An existing open pull request for the same head and base MUST
+be reused unless `--draft` was requested and it is ready for review. See [pull request tests](../../tests/test_pr_context.py).
 
 ## 5. Provider requirements
 
