@@ -70,6 +70,15 @@ item references. If you decide to delete a workspace, back up anything you
 want to keep first. Revoke any credential dedicated to that workspace in the
 provider's settings if you no longer need it.
 
+## Scaffold project documentation
+
+Install the [`scaffold-project-docs` skill](../skills/scaffold-project-docs/SKILL.md)
+with `npx skills add nanielito/workforge --skill scaffold-project-docs -a codex`.
+Give the agent your source material, destination, desired format, and requested
+languages with one base language. Use the [WorkForge baseline](README.md) as a
+starting format for a new project. The skill writes Markdown editions and
+indexes with consistent IDs and flags unresolved decisions before implementation.
+
 ## Draft requirements from technical documentation
 
 Install the [`requirements-from-docs` skill](../skills/requirements-from-docs/SKILL.md)
