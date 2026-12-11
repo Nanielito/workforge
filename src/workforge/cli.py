@@ -331,6 +331,7 @@ def pr_create(
     title: str = typer.Option(..., "--title"),
     body_file: Path = typer.Option(..., "--body-file", exists=True, dir_okay=False, readable=True),
     provider: str | None = typer.Option(None, "--provider", "-p"),
+    draft: bool = typer.Option(False, "--draft", help="Preview or create the pull request as a draft."),
     execute: bool = typer.Option(False, "--execute", help="Create the pull request in GitHub."),
 ) -> None:
     try:
@@ -341,12 +342,12 @@ def pr_create(
         runtime = load_workspace(workspace)
         name = provider or runtime.config.default_provider
         adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
-        pull = asyncio.run(adapter.create_pull_request(head, base, title, body, execute=execute))
+        pull = asyncio.run(adapter.create_pull_request(head, base, title, body, draft=draft, execute=execute))
     except ItemLookupError as error:
         raise typer.BadParameter(str(error)) from None
     except (OSError, ValueError, yaml.YAMLError):
         raise typer.BadParameter("Could not load the workspace provider for pull request creation.") from None
-    _echo_json(pull.model_dump())
+    _echo_json(pull.model_dump(exclude_defaults=True))
 
 
 @app.command("record-documentation-impact")

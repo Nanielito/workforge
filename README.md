@@ -318,13 +318,15 @@ List open pull requests for a branch, then preview a pull request if needed:
 ```bash
 workforge pr-list --workspace .workforge --head feature/example --base main
 workforge pr-create --workspace .workforge --head feature/example --base main \
-  --title "Example change" --body-file pr.md
+  --title "Example change" --body-file pr.md --draft
 ```
 
 The preview reads the UTF-8 body file locally. Push the branch before creating
 the pull request. Review the preview, then repeat the command with `--execute`
-using credentials with Pull requests write access. WorkForge reuses an open
-pull request for the same head and base. The command does not push or merge.
+using credentials with Pull requests write access. Omit `--draft` to open a
+pull request ready for review. WorkForge reuses an open pull request for the
+same head and base. With `--draft`, it reports an error if that pull request
+is already ready for review. The command does not push or merge.
 
 Record a local suggestion to review documentation for a saved item:
 

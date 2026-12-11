@@ -63,6 +63,7 @@ class PullRequestDraft(BaseModel):
     base_ref: str
     title: str
     body: str
+    draft: bool = False
 
 
 class PullRequestSummary(BaseModel):
@@ -70,6 +71,7 @@ class PullRequestSummary(BaseModel):
     url: str
     head_ref: str
     base_ref: str
+    draft: bool = Field(default=False, exclude=True)
 
 
 class PullRequestCheck(BaseModel):
