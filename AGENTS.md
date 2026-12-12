@@ -110,6 +110,13 @@ docs: document provider configuration
 feat(cli)!: rename card commands to item commands
 ```
 
+## Checkouts, worktrees, and stacked PRs
+
+- Use the current checkout for one task at a time when switching branches can preserve existing local changes and the checkout is available for the task.
+- Use a separate worktree when tasks need to run in parallel, a branch must stay checked out for review, or switching branches would interfere with unfinished local changes. Use `git worktree list` to identify existing worktrees before creating another.
+- Stack PRs when a change depends on an unmerged branch and benefits from separate review. Open the dependent PR against that branch, then check its diff against the new base after the prerequisite merges. Use `main` as the base for independent changes. Stacked PRs can share a checkout when worked on sequentially.
+- Reassess temporary worktrees after opening a PR. Remove one once it is no longer needed, typically after the PR is merged or abandoned. Check its status for uncommitted and untracked files, confirm any commits worth keeping are reachable from a retained branch, and use `git worktree remove <path>` without force. Confirm ownership and obtain authorization before removing a worktree that another person or task may still need.
+
 ## Pull request handoff
 
 Always provide a ready-to-paste PR title and summary when handing off a completed change, even if no PR is created.
