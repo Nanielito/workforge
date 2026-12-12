@@ -96,8 +96,10 @@ If a required check cannot run, state exactly which check was skipped and why. D
 - Keep commits atomic: one coherent change plus its tests and documentation.
 - Do not create a commit, push, or open a PR unless the user asks. Before committing, inspect the staged diff and ensure it contains only intended files.
 - Inspect local changes with `git status --short --branch`, `git diff`, and `git diff --cached`. Use `git log --oneline` for history and `git diff <base>...<head>` for the changes a branch introduces since its merge base.
-- Read GitHub issues with `workforge item-context --workspace workspaces/workforge --provider github --item <issue-number>`. Read a PR and the checks for its head commit with `workforge pr-context --workspace workspaces/workforge --provider github --pr <pr-number>`. Use the GitHub REST API for read operations that WorkForge does not expose, such as listing open PRs by branch.
-- Open pull requests for this repository through the GitHub REST API using the credentials loaded from the `workspaces/workforge` workspace. Do not use `gh pr create`. Check for an existing open PR for the same head and base before creating one, and keep the workspace token out of command arguments and output.
+- Read GitHub issues with `workforge item-context --workspace workspaces/workforge --provider github --item <issue-number>`. Read a PR and its head commit checks with `workforge pr-context --workspace workspaces/workforge --provider github --pr <pr-number>`.
+- Find open PRs with `workforge pr-list --workspace workspaces/workforge --provider github --head <branch>`. Add `--base <target>` to filter by target branch.
+- Preview a PR with `workforge pr-create --workspace workspaces/workforge --provider github --head <branch> --base <target> --title "<title>" --body-file <path>`. After the user authorizes creation, rerun the same command with `--execute`. WorkForge returns an existing open PR for the same head and base when it finds one.
+- Use the GitHub REST API as a fallback for operations WorkForge does not support. Load credentials from `workspaces/workforge` and keep the token out of command arguments and output. Do not use `gh pr create`.
 
 Examples:
 
