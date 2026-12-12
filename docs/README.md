@@ -11,10 +11,12 @@ for WorkForge.
 | --- | --- |
 | Documentation version | 1.1.0-draft |
 | Product target | WorkForge 3.6.0 |
+| Latest release reviewed | WorkForge 3.7.0 |
 | Canonical language | English; synchronized Spanish translation |
 | Last synchronized | 2026-12-10 |
 
-See the [3.6.0 review](review-3.6.0.md) for implementation evidence and open gaps.
+See the [3.7.0 review](review-3.7.0.md) for current implementation evidence,
+including the outcome of the [3.6.0 follow-ups](review-3.6.0.md).
 
 ## Documentation map
 

@@ -79,7 +79,9 @@ be reused unless `--draft` was requested and it is ready for review. See [pull r
 
 ## 7. Draft conformance notes
 
-See the [3.6.0 review](../review-3.6.0.md) for evidence and remaining gaps.
+See the [3.7.0 review](../review-3.7.0.md) for evidence of partial creation
+recovery (RF-045), Trello creation error handling (RF-024), and draft pull
+requests (RF-046).
 
 ## 8. Traceability rules
 

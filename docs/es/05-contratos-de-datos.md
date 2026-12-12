@@ -113,6 +113,13 @@ el proveedor seleccionado actualmente.
 Para `inbox/release.md`, los artefactos viven en `output/release/`. Discovery
 sin entrada usa `--output-name`, cuyo default es `discovered`.
 
+Desde 3.7.0, si la creación se detiene después de confirmar algunos elementos,
+`create --save` guarda sus referencias en un arreglo `items.json`. Si el índice
+habitual existe, WorkForge informa una ruta de recuperación separada bajo
+`output/`. Los comandos de lectura pueden usar el nombre de ese directorio
+como referencia de entrada. Comprueba el estado remoto antes de reintentar los
+elementos pendientes.
+
 | Artefacto | Productor | Contrato |
 | --- | --- | --- |
 | `preview.json` | preview o create dry-run con `--save` | Arreglo de Requirement |

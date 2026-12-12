@@ -114,6 +114,12 @@ For input reference `inbox/release.md`, artifacts live under
 `output/release/`. Discovery without an input uses `--output-name`, defaulting
 to `discovered`.
 
+Since 3.7.0, if creation stops after some items are confirmed, `create --save`
+writes their references as an `items.json` array. If the normal mapping exists,
+WorkForge reports a separate recovery path under `output/`. Output readers
+can use that directory name as their input reference. Check provider state
+before retrying the unfinished items.
+
 | Artifact | Producer | Contract |
 | --- | --- | --- |
 | `preview.json` | preview or dry-run create with `--save` | Array of Requirement objects |
