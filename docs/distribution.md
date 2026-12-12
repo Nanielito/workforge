@@ -197,6 +197,9 @@ After the workflow succeeds:
    such as `workforge preview` against an example workspace.
 4. Confirm no credentials, `.env` files, generated workspace output, or other
    unintended files are present in the source distribution.
+5. Confirm the source distribution excludes `docs/` and contains `README.md`,
+   `LICENSE`, and `src/workforge/guide.md`. The wheel carries the README in
+   its metadata, the license in its license files, and the guide as package data.
 
 ## Failed releases and corrections
 
