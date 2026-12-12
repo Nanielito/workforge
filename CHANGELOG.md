@@ -1,3 +1,29 @@
+## [3.7.0] - 2026-12-12
+
+### 🚀 Features
+
+- *(cli)* Support draft pull requests
+- *(skills)* Scaffold multilingual project documentation
+
+### 🐛 Bug Fixes
+
+- *(cli)* Report partial item creation failures
+
+### 📚 Documentation
+
+- Align documentation with workforge 3.6.0
+- *(skills)* Scope delegated implementation and review
+- *(cli)* Make the bundled guide self-contained
+- *(agents)* Prefer workforge for pull request workflows
+- *(agents)* Document checkout and worktree decisions
+
+### 🧪 Testing
+
+- *(trello)* Verify credential safety on write failures
+
+### 💼 Other
+
+- Exclude repository docs from the source distribution
 ## [3.6.0] - 2026-12-10
 
 ### 🚀 Features
@@ -8,6 +34,10 @@
 
 - Document optional RTK usage for pytest
 - *(skills)* Document closure after investigation
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.6.0
 ## [3.5.0] - 2026-12-09
 
 ### 🚀 Features
