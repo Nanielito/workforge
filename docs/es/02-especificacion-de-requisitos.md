@@ -81,7 +81,9 @@ Consulta las [pruebas de pull requests](../../tests/test_pr_context.py).
 
 ## 7. Notas de conformidad del borrador
 
-Consulta la [revisión de 3.6.0](../review-3.6.0.md) para ver evidencia y brechas.
+Consulta la [revisión de 3.7.0](../review-3.7.0.md) para ver evidencia sobre
+recuperación tras una creación parcial (RF-045), errores de creación en
+Trello (RF-024) y pull requests en borrador (RF-046).
 
 ## 8. Reglas de trazabilidad
 

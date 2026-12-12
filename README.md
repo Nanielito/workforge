@@ -124,7 +124,7 @@ GitHub Actions runs on pull requests and pushes to `main`.
 - [Documentation map](https://github.com/Nanielito/workforge/blob/main/docs/README.md)
 - [Technical baseline in English](https://github.com/Nanielito/workforge/blob/main/docs/en/README.md)
 - [Línea base técnica en español](https://github.com/Nanielito/workforge/blob/main/docs/es/README.md)
-- [WorkForge 3.6.0 documentation review](docs/review-3.6.0.md)
+- [WorkForge 3.7.0 documentation review](https://github.com/Nanielito/workforge/blob/main/docs/review-3.7.0.md)
 
 Provider references:
 

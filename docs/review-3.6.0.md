@@ -1,5 +1,7 @@
 # WorkForge 3.6.0 documentation review
 
+For the outcome of the follow-up issues, see the [3.7.0 review](review-3.7.0.md).
+
 This review compares the published repository documentation with tag `v3.6.0`
 (`805b785`). Evidence comes from source and local tests. Provider permissions
 and production workflows require separate live verification.
