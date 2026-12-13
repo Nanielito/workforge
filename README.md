@@ -313,6 +313,21 @@ requirements are outside its output. It uses the GitHub repository and token
 configured in the workspace. For fine-grained tokens, grant Pull requests and
 Checks read access. [GitHub pull request API](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request) · [GitHub check runs API](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference)
 
+Compare an update against live GitHub tasks without changing the issue or writing
+workspace output:
+
+```bash
+workforge preview-update requirements.md --workspace .workforge --provider github
+```
+
+The command reads UTF-8 Markdown, matches requirements to saved items using the
+same titles and filename as `update`, and reads the matching GitHub issues. JSON
+output contains an `items` array. Each entry contains `repository`,
+`project_number`, `current` and `projected` item statuses (including task IDs,
+titles, and completion), and `changed`, which compares the actual issue body
+with the projected body. On failure it exits nonzero and returns an `error`
+object with a `step` and an actionable `message`.
+
 List open pull requests for a branch, then preview a pull request if needed:
 
 ```bash

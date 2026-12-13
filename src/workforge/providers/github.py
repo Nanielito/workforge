@@ -14,6 +14,7 @@ from workforge.models import (
     PullRequestSummary,
     Requirement,
     TaskStatus,
+    TaskUpdateComparison,
 )
 from workforge.providers.base import CreationError, DependencyError, ItemLookupError, PlanningProvider
 
@@ -486,6 +487,44 @@ class GitHubProvider(PlanningProvider):
             raise ItemLookupError(f"GitHub {step} lookup failed. Check network access.") from None
         except (ValueError, KeyError, TypeError):
             raise ItemLookupError(f"GitHub returned invalid {step} data.") from None
+
+    async def compare_task_update(self, item: CreatedItem, requirement: Requirement) -> TaskUpdateComparison:
+        if error := self._configuration_error():
+            raise ItemLookupError(error)
+        if not re.fullmatch(r"[1-9][0-9]*", item.id):
+            raise ItemLookupError("The saved GitHub issue number is invalid. Check the saved item mapping.")
+
+        try:
+            async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+                issue = await self._get_issue(client, item.id)
+        except httpx.HTTPStatusError as error:
+            code = error.response.status_code
+            raise ItemLookupError(f"GitHub issue #{item.id} lookup failed (HTTP {code}). Check issue and token access.") from None
+        except httpx.RequestError:
+            raise ItemLookupError(f"GitHub issue #{item.id} lookup failed. Check network access.") from None
+        except ValueError:
+            raise ItemLookupError("GitHub returned invalid issue data.") from None
+
+        if (
+            not isinstance(issue, dict)
+            or str(issue.get("number")) != item.id
+            or "pull_request" in issue
+            or issue.get("state") not in ("open", "closed")
+            or (issue.get("body") is not None and not isinstance(issue["body"], str))
+        ):
+            raise ItemLookupError(f"GitHub did not return the expected issue #{item.id}. Check the saved item mapping.")
+        body = issue.get("body") or ""
+        projected_body = _sync_tasks_in_issue_body(body, requirement)
+        try:
+            return TaskUpdateComparison(
+                repository=f"{self.owner}/{self.repository}",
+                project_number=self.project_number,
+                current=self._item_status_from_issue(issue, item),
+                projected=self._item_status_from_issue({**issue, "body": projected_body}, item),
+                changed=projected_body != body,
+            )
+        except ValueError:
+            raise ItemLookupError("GitHub returned invalid issue data.") from None
 
     async def update_requirement_tasks(self, item: CreatedItem, requirement: Requirement) -> ItemStatus:
         self._require_configuration()

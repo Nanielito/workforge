@@ -105,6 +105,14 @@ class ItemStatus(BaseModel):
         return sum(1 for task in self.tasks if task.done)
 
 
+class TaskUpdateComparison(BaseModel):
+    repository: str
+    project_number: int
+    current: ItemStatus
+    projected: ItemStatus
+    changed: bool
+
+
 class DocumentationImpact(BaseModel):
     provider: str
     item_id: str
