@@ -255,6 +255,47 @@ def discover(
     asyncio.run(_discover(input_file, workspace, provider, label, assignee, status, output_name, save))
 
 
+@app.command("preview-update", help="Compare saved GitHub tasks with a proposed update without writing.")
+def preview_update(
+    input_file: Path,
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+) -> None:
+    try:
+        runtime = load_workspace(workspace)
+        selected = provider or runtime.config.default_provider
+        adapter = build_provider(selected, runtime.config.providers.get(selected, {}), runtime.env)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        _task_comparison_error("workspace", "Check workforge.yaml and select a configured workspace.")
+
+    try:
+        requirements = parse_markdown_requirements(input_file.read_text(encoding="utf-8"), runtime.config)
+    except (OSError, ValueError):
+        _task_comparison_error("markdown", "Check that the requirements file is readable UTF-8 and valid WorkForge Markdown.")
+
+    try:
+        matches = _match_task_updates(input_file, runtime, selected, requirements)
+    except (OSError, ValueError, TypeError, AttributeError):
+        _task_comparison_error("resolve", "Check the saved items for this filename and match each requirement by title.")
+
+    try:
+        _echo_json({"items": asyncio.run(_compare_task_updates(adapter, matches))})
+    except ItemLookupError as error:
+        _task_comparison_error("read", str(error))
+
+
+def _task_comparison_error(step: str, message: str) -> None:
+    _echo_json({"error": {"step": step, "message": message}})
+    raise typer.Exit(1)
+
+
+async def _compare_task_updates(adapter, matches):
+    return [
+        (await adapter.compare_task_update(item, requirement)).model_dump()
+        for item, requirement in matches
+    ]
+
+
 @app.command(help="Read live status for saved items.")
 def status(
     input_file: Path,
@@ -538,8 +579,7 @@ async def _update(
     runtime = load_workspace(workspace)
     selected_provider = provider_name or runtime.config.default_provider
     requirements = _parse_requirements(input_file, runtime)
-    items = _load_created_items(runtime.path, input_file, selected_provider)
-    matches = [(_find_created_item_by_title(items, requirement.title), requirement) for requirement in requirements]
+    matches = _match_task_updates(input_file, runtime, selected_provider, requirements)
 
     if not execute:
         _echo_json([_task_update_preview(item, requirement) for item, requirement in matches])
@@ -551,6 +591,13 @@ async def _update(
     _echo_json([status.model_dump() for status in statuses])
     if save:
         await _refresh_saved_context(runtime, input_file, provider_name)
+
+
+def _match_task_updates(
+    input_file: Path, runtime: WorkspaceRuntime, provider_name: str, requirements: list[Requirement],
+) -> list[tuple[CreatedItem, Requirement]]:
+    items = _load_created_items(runtime.path, input_file, provider_name)
+    return [(_find_created_item_by_title(items, requirement.title), requirement) for requirement in requirements]
 
 
 def _parse_requirements(input_file: Path, runtime: WorkspaceRuntime) -> list[Requirement]:

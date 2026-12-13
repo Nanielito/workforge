@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement
+from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement, TaskUpdateComparison
 
 
 class CreationError(RuntimeError):
@@ -35,6 +35,9 @@ class PlanningProvider(ABC):
     async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
         """Link an item to an item that blocks it."""
         raise NotImplementedError
+
+    async def compare_task_update(self, item: CreatedItem, requirement: Requirement) -> TaskUpdateComparison:
+        raise ItemLookupError("Task update comparison is only supported for GitHub.")
 
     @abstractmethod
     async def update_requirement_tasks(self, item: CreatedItem, requirement: Requirement) -> ItemStatus:
