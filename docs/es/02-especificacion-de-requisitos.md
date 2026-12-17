@@ -49,6 +49,11 @@ documentan en sus diseños y no se repiten aquí.
 | RF-038 | Mutaciones exitosas DEBERÍAN actualizar por defecto el estado y contexto guardados. | Unitaria/proveedor |
 | RF-039 | La recuperación de dependencias DEBE usar los IDs guardados y reconciliar enlaces sin recrear elementos. La previsualización NO DEBE contactar al proveedor. | CLI/proveedor |
 
+Para GitHub, `preview-update` DEBE usar el mismo emparejamiento de elementos
+guardados que `update` y devolver los estados real y proyectado de las tareas
+en JSON (`current` y `projected`). NO DEBE modificar el issue ni escribir
+archivos de salida en el espacio de trabajo.
+
 La creación de pull requests en GitHub DEBE previsualizarse localmente por
 defecto y requerir `--execute` para escribir en remoto (RF-046). La opción
 `--draft` DEBE previsualizar o crear un borrador. Se DEBE reutilizar el pull
