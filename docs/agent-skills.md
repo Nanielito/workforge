@@ -129,6 +129,8 @@ Give your agent the item ID and workspace. Include a source requirement or
 discovery name for local technical references and task updates. With a CLI that
 supports direct GitHub lookup, an exact issue number is enough to read the tasks.
 The skill prepares a small change and records its verification for a PR.
+On GitHub, use `Closes #<number>` when the PR completes the issue and targets
+the default branch. Use `Refs #<number>` when the issue should remain open.
 For a new worktree, provide the versioned requirement and the workspace that
 holds its saved item mapping. An absolute workspace path can point to a
 separate checkout when the generated output is missing locally. The handoff

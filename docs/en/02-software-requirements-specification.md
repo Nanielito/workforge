@@ -49,6 +49,10 @@ designs rather than repeated here.
 | RF-038 | Successful item mutations SHOULD refresh saved status and agent context by default. | Unit/provider tests |
 | RF-039 | Dependency recovery MUST use saved item IDs and reconcile links without recreating items. Preview MUST make no provider requests. | CLI/provider tests |
 
+For GitHub, `preview-update` MUST use the same saved-item matching as `update`
+and return the live and projected task states in JSON (`current` and `projected`).
+It MUST NOT modify the issue or write workspace output.
+
 GitHub pull request creation MUST preview locally by default and require
 `--execute` for a remote write (RF-046). The `--draft` option MUST preview or
 create a draft. An existing open pull request for the same head and base MUST
