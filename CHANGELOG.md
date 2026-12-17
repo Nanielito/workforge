@@ -1,3 +1,15 @@
+## [3.8.0] - 2026-12-17
+
+### 🚀 Features
+
+- *(cli)* Preview task updates against live github state
+- *(workflow)* Carry agent contract into delegated work
+
+### 📚 Documentation
+
+- Review coverage for workforge 3.7.0
+- *(skills)* Record multilingual scaffolding verification
+- Clarify task previews and issue closure
 ## [3.7.0] - 2026-12-12
 
 ### 🚀 Features
@@ -20,6 +32,10 @@
 ### 🧪 Testing
 
 - *(trello)* Verify credential safety on write failures
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.7.0
 
 ### 💼 Other
 
