@@ -53,6 +53,7 @@ The main flow is:
 - If implementation changes the checklist scope, update the workspace requirement and synchronize it through WorkForge before continuing task tracking.
 - Do not close a tracked issue or move it to `done` when implementation finishes. Leave it in `doing` while the pull request is open; the pull request or project automation closes it and moves it to `done` on merge.
 - Keep workspace secrets in `.env`, commit only `.env.example`, and preserve workspace isolation by passing the runtime environment explicitly.
+- For tracked WorkForge implementation work, use the implementation, handoff, and review skills as the default workflow. Apply `ponytail full` unless the user explicitly overrides it. A delegated worker must receive a compact context packet containing the item and task, acceptance criterion, technical entry points, starting revision, scoped diff identity when there are pre-existing changes, required checks, write restrictions, and expected evidence; do not rely on inherited conversation context.
 - Treat CLI names, options, JSON fields, output paths, provider contracts, and workspace configuration as public interfaces. Breaking changes require explicit approval and a major release plan.
 - Update README examples or design docs when user-facing commands, configuration, provider behavior, or output contracts change.
 - Do not manually edit release versions or generated changelog entries as part of ordinary feature work; the release workflow owns them.

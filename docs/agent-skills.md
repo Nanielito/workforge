@@ -156,8 +156,12 @@ number with direct lookup.
 
 Give the implementer one tracked item, its acceptance criteria, the relevant
 entry points, and the required checks. Give the reviewer the scoped diff and
-implementation handoff in a separate session. When Ponytail full is active,
-carry that mode into the delegated task. Start with targeted reads and bounded
+implementation handoff in a separate session. The implementation workflow
+carries a compact context packet into each delegated task: Ponytail full unless
+explicitly overridden, item and task identity, acceptance criterion, bounded
+files, starting revision, base commit and scoped diff fingerprint when
+applicable, checks, write restrictions, and the evidence format. Do not rely on
+the worker inheriting the parent conversation. Start with targeted reads and bounded
 command output. Limit each command to the relevant files and lines before
 running it. Expand the search when a criterion needs more evidence.
 
