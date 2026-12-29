@@ -27,15 +27,14 @@ def parse_markdown_requirements(content: str, config: WorkspaceConfig) -> list[R
     return requirements
 
 
-def _split_h2_sections(content: str) -> list[tuple[str, list[_SectionLine]]]:
-    sections: list[tuple[str, list[_SectionLine]]] = []
-    current_title: str | None = None
-    current_lines: list[_SectionLine] = []
+def fenced_lines(lines: Iterable[str]) -> tuple[set[int], str]:
+    """Return literal line indexes including delimiters, and any unclosed marker."""
+    fenced = set()
     fence = ""
 
-    for line in content.splitlines():
+    for index, line in enumerate(lines):
         literal = bool(fence)
-        if match := re.fullmatch(r" {0,3}(`{3,}|~{3,})(.*)", line):
+        if match := re.fullmatch(r" {0,3}(`{3,}|~{3,})(.*)", line.rstrip("\r\n")):
             marker, suffix = match.groups()
             if fence:
                 if marker.startswith(fence) and not suffix.strip(" \t"):
@@ -44,6 +43,19 @@ def _split_h2_sections(content: str) -> list[tuple[str, list[_SectionLine]]]:
                 fence = marker
                 literal = True
 
+        if literal:
+            fenced.add(index)
+    return fenced, fence
+
+
+def _split_h2_sections(content: str) -> list[tuple[str, list[_SectionLine]]]:
+    sections: list[tuple[str, list[_SectionLine]]] = []
+    current_title: str | None = None
+    current_lines: list[_SectionLine] = []
+    lines = content.splitlines()
+    fenced, _ = fenced_lines(lines)
+    for index, line in enumerate(lines):
+        literal = index in fenced
         if not literal and line.startswith("## "):
             if current_title:
                 sections.append((current_title, current_lines))

@@ -240,6 +240,13 @@ workforge update workspaces/trello-example/inbox/sample-requirements.md --worksp
 
 Tasks that keep the same title retain their completion state. Other provider fields are left unchanged.
 
+For GitHub issues, headings and checkboxes inside backtick or tilde fences
+are examples. WorkForge ignores them when reading and completing tasks.
+Updates preserve fenced text and place examples from inside the managed
+section after its task list. When creation or synchronization needs to append
+a Tasks section after an unclosed fence, WorkForge adds a closing line with
+the same marker and length first. The local Markdown file stays unchanged.
+
 Discover existing provider items by label and rebuild `items.json`:
 
 ```bash
