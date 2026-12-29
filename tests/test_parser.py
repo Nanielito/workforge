@@ -106,3 +106,31 @@ This requirement intentionally omits metadata.
     assert len(requirements[0].tasks) == 3
     assert requirements[1].source == "manual"
     assert requirements[1].namespace == "tests/parser"
+
+
+@pytest.mark.parametrize("marker", ["`", "~"])
+def test_fenced_examples_are_literal_description_text(marker: str) -> None:
+    fence = marker * 4
+    example = (
+        f"  {fence}md\n## Example\nID: ignore\nPriority: urgent\n- Example task\n\n"
+        f"    indented\n{marker * 3}\n{fence} text\nDepends_on: missing\n{fence}{marker}"
+    )
+    first, second = parse_markdown_requirements(
+        f"## First\nPriority: low\nBefore\n{example}\nAfter\nID: real\n- Real task\n## Second",
+        WorkspaceConfig(name="test"),
+    )
+    assert (first.title, second.title) == ("First", "Second")
+    assert first.description == f"Before\n{example}\nAfter"
+    assert first.priority == "low"
+    assert first.requirement_id == "real"
+    assert [task.title for task in first.tasks] == ["Real task"]
+
+
+def test_unclosed_fence_keeps_the_rest_of_the_file_literal() -> None:
+    example = "```md\n~~~\n## Example\n- Example task"
+    (item,) = parse_markdown_requirements(
+        f"~~~\n## Preamble example\n~~~\n## Real\n{example}", WorkspaceConfig(name="test")
+    )
+    assert item.title == "Real"
+    assert item.description == example
+    assert not item.tasks

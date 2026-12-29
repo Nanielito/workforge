@@ -1,9 +1,12 @@
+import re
 from collections.abc import Iterable
 
 from workforge.config import WorkspaceConfig
 from workforge.core.dependencies import validate_dependency_references
 from workforge.core.tasks import split_task_title
 from workforge.models import Priority, Requirement, WorkTask
+
+_SectionLine = tuple[str, bool]  # Original text and whether it belongs to a fenced block.
 
 META_PREFIXES = {
     "source": "source",
@@ -24,19 +27,30 @@ def parse_markdown_requirements(content: str, config: WorkspaceConfig) -> list[R
     return requirements
 
 
-def _split_h2_sections(content: str) -> list[tuple[str, list[str]]]:
-    sections: list[tuple[str, list[str]]] = []
+def _split_h2_sections(content: str) -> list[tuple[str, list[_SectionLine]]]:
+    sections: list[tuple[str, list[_SectionLine]]] = []
     current_title: str | None = None
-    current_lines: list[str] = []
+    current_lines: list[_SectionLine] = []
+    fence = ""
 
     for line in content.splitlines():
-        if line.startswith("## "):
+        literal = bool(fence)
+        if match := re.fullmatch(r" {0,3}(`{3,}|~{3,})(.*)", line):
+            marker, suffix = match.groups()
+            if fence:
+                if marker.startswith(fence) and not suffix.strip(" \t"):
+                    fence = ""
+            elif marker.startswith("~") or "`" not in suffix:
+                fence = marker
+                literal = True
+
+        if not literal and line.startswith("## "):
             if current_title:
                 sections.append((current_title, current_lines))
             current_title = line.removeprefix("## ").strip()
             current_lines = []
         elif current_title:
-            current_lines.append(line)
+            current_lines.append((line, literal))
 
     if current_title:
         sections.append((current_title, current_lines))
@@ -44,14 +58,17 @@ def _split_h2_sections(content: str) -> list[tuple[str, list[str]]]:
     return sections
 
 
-def _parse_section(title: str, lines: Iterable[str], config: WorkspaceConfig) -> Requirement:
+def _parse_section(title: str, lines: Iterable[_SectionLine], config: WorkspaceConfig) -> Requirement:
     metadata: dict[str, str] = {}
     description_lines: list[str] = []
     tasks: list[WorkTask] = []
     task_ids: set[str] = set()
     references: list[str] = []
 
-    for line in lines:
+    for line, literal in lines:
+        if literal:
+            description_lines.append(line)
+            continue
         stripped = line.strip()
         if not stripped:
             continue
