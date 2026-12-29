@@ -103,11 +103,21 @@ def test_create_summary_requires_dry_run_without_execute(extra_flags) -> None:
     assert "Use --dry-run without --execute." in Text.from_ansi(result.stderr).plain
 
 
-@pytest.mark.parametrize("link_error", [None, RuntimeError("sensitive provider response"), DependencyError("Check Issues write access.")])
-def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, link_error) -> None:
+@pytest.mark.parametrize(
+    ("link_error", "save_fails"),
+    [
+        (None, False),
+        (RuntimeError("sensitive provider response"), False),
+        (DependencyError("Check Issues write access."), False),
+        (RuntimeError("sensitive provider response"), True),
+    ],
+)
+def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, link_error, save_fails) -> None:
     (tmp_path / "workforge.yaml").write_text("name: dependencies\n")
     source = tmp_path / "requirements.md"
     source.write_text("## Frontend\nDepends_on: api\n## API\nID: api\n## Legacy\n")
+    if save_fails:
+        (tmp_path / "output").touch()
     calls = []
 
     class Provider:
@@ -127,11 +137,16 @@ def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, l
     assert calls == ["Frontend", "API", "Legacy", ("1", "2")]
     assert result.exit_code == int(link_error is not None), result.output
     if link_error:
-        assert "linking 1 to prerequisite 2 failed" in result.output
+        assert "linking 1 to prerequisite 2 failed" in result.stderr
         assert "sensitive provider response" not in result.output
     if isinstance(link_error, DependencyError):
         assert str(link_error) in result.output
-    saved = json.loads((tmp_path / "output/requirements/items.json").read_text())
+    if save_fails:
+        assert "Could not save items.json" in result.stderr
+        saved = json.loads(result.stdout)
+    else:
+        saved = json.loads((tmp_path / "output/requirements/items.json").read_text())
+    assert [item["id"] for item in saved] == ["1", "2", "3"]
     assert saved[0]["depends_on"] == ["api"]
     assert saved[1]["requirement_id"] == "api"
     assert saved[2] == {"provider": "fake", "id": "3", "url": None, "title": "Legacy"}

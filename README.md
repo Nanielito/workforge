@@ -617,8 +617,11 @@ dependencies requires provider synchronization support. WorkForge creates all
 items before linking them, so references can point to later sections.
 With `--save`, `items.json` records the Markdown requirement IDs and intended
 dependencies alongside the provider item IDs. If linking fails, this file
-still lists the created items. Preview the saved links before deciding how to
-recover. Running `create` again can create duplicates.
+still lists the created items if the save succeeds. If both linking and saving
+fail, WorkForge exits with an error, reports both failures on stderr and prints
+the complete item mapping as JSON on stdout. After fixing the local write
+problem, save that JSON as `output/<input-stem>/items.json` in the workspace.
+Preview the saved links before deciding how to recover. Running `create` again can create duplicates.
 
 ```bash
 workforge resume-dependencies requirements.md --workspace .workforge
