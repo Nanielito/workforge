@@ -116,8 +116,20 @@ any task IDs cached by scripts and use the new ID with `complete-task --task`.
 
 GitHub Actions runs on pull requests and pushes to `main`.
 
+- Ruff checks lint rules and formatting for Python source and tests.
 - Tests run on Python 3.11, 3.12, and 3.13.
 - The package build is validated with `python -m build`.
+
+To run the same Ruff checks locally, activate your development environment
+and run these commands from the repository root.
+
+```bash
+python -m pip install -e ".[dev]"
+ruff check src tests
+ruff format --check src tests
+```
+
+Use `ruff format src tests` to apply formatting locally. Review the diff before committing.
 
 See [Check GitHub Actions](#check-github-actions) for post-merge CI and release verification.
 
