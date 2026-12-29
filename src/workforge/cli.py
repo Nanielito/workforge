@@ -591,7 +591,11 @@ async def _create(
                 await provider.add_dependency(item, prerequisite)
             except Exception as error:
                 if save:
-                    _save_output(runtime.path, input_file, "items.json", created)
+                    try:
+                        _save_output(runtime.path, input_file, "items.json", created)
+                    except OSError:
+                        _echo_json(created)
+                        typer.echo("Could not save items.json. Keep the JSON printed to stdout.", err=True)
                 else:
                     _echo_json(created)
                 typer.echo(
