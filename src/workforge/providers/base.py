@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement, WorkflowRun, TaskUpdateComparison
+from workforge.models import CreatedItem, ItemClosure, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement, WorkflowRun, TaskUpdateComparison
 
 
 class CreationError(RuntimeError):
@@ -49,6 +49,11 @@ class PlanningProvider(ABC):
 
     async def get_item_status_by_id(self, item_id: str) -> ItemStatus:
         raise ItemLookupError(f"{self.name} requires a saved source for item context.")
+
+    async def close_item(
+        self, item_id: str, reason: str, *, comment: str | None = None, execute: bool = False,
+    ) -> ItemClosure:
+        raise ItemLookupError(f"{self.name} does not support item closure.")
 
     async def get_pull_request_context(self, number: str) -> PullRequestContext:
         raise ItemLookupError(f"{self.name} does not support pull request context.")

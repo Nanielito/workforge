@@ -115,6 +115,13 @@ class ItemStatus(BaseModel):
         return sum(1 for task in self.tasks if task.done)
 
 
+class ItemClosure(BaseModel):
+    item: ItemStatus
+    action: Literal["preview", "closed", "already_closed"]
+    reason: Literal["completed", "not_planned"]
+    comment: str | None = None
+
+
 class TaskUpdateComparison(BaseModel):
     repository: str
     project_number: int

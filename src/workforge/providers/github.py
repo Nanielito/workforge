@@ -6,6 +6,7 @@ import httpx
 from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import (
     CreatedItem,
+    ItemClosure,
     ItemStatus,
     ProviderCheck,
     PullRequestCheck,
@@ -347,6 +348,8 @@ class GitHubProvider(PlanningProvider):
                 raise ValueError("Invalid issue number in response")
             if "pull_request" in issue:
                 raise ItemLookupError("That GitHub number refers to a pull request. Provide an issue number.")
+            if issue.get("state") not in ("open", "closed"):
+                raise ValueError("Invalid issue state")
             return self._item_status_from_issue(issue, CreatedItem(provider=self.name, id=item_id, title=""))
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
@@ -600,6 +603,43 @@ class GitHubProvider(PlanningProvider):
                 issue = await self._update_issue_body(client, item.id, updated_body)
 
         return self._item_status_from_issue(issue, item)
+
+    async def close_item(
+        self, item_id: str, reason: str, *, comment: str | None = None, execute: bool = False,
+    ) -> ItemClosure:
+        if reason not in ("completed", "not_planned"):
+            raise ItemLookupError("Use completed or not_planned as the closure reason.")
+        if comment is not None and not comment.strip():
+            raise ItemLookupError("Comment text cannot be empty.")
+        item = await self.get_item_status_by_id(item_id)
+        if item.closed or not execute:
+            return ItemClosure(item=item, action="already_closed" if item.closed else "preview",
+                               reason=reason, comment=comment)
+
+        url = f"https://api.github.com/repos/{self.owner}/{self.repository}/issues/{item_id}"
+        async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+            try:
+                response = await client.patch(url, headers=self._rest_headers(),
+                                              json={"state": "closed", "state_reason": reason})
+                response.raise_for_status()
+                issue = response.json()
+                if (not isinstance(issue, dict) or str(issue.get("number")) != item_id
+                        or issue.get("state") != "closed" or issue.get("state_reason") != reason):
+                    raise ValueError
+            except (httpx.HTTPError, ValueError):
+                raise ItemLookupError(
+                    "Could not confirm GitHub issue closure. Check issue state and Issues write access."
+                ) from None
+
+            if comment is not None:
+                try:
+                    await self._comment_issue(client, item_id, comment)
+                except httpx.HTTPError:
+                    raise ItemLookupError(
+                        "Issue closed. Could not confirm comment delivery. Check the issue before commenting again."
+                    ) from None
+        return ItemClosure(item=item.model_copy(update={"closed": True}), action="closed",
+                           reason=reason, comment=comment)
 
     async def comment_item(self, item: CreatedItem, text: str) -> ItemStatus:
         self._require_configuration()
