@@ -184,6 +184,19 @@ given version.
 
 ### Verify the release
 
+From the repository root, find the release run and check its status with
+the workspace token (requires **Actions: read**):
+
+```bash
+.venv/bin/workforge workflow-runs -w workspaces/workforge -p github --workflow release.yml --branch main
+.venv/bin/workforge workflow-runs -w workspaces/workforge -p github --run-id 123456789
+```
+
+Match `head_sha` to the commit selected at dispatch and confirm the run URL.
+Replace the example ID with that run’s `id`. Repeat the second command while
+the run is pending. Proceed only when `status` is `completed` and `conclusion`
+is `success`. See [Check GitHub Actions](../README.md#check-github-actions).
+
 After the workflow succeeds:
 
 1. Confirm the version appears on PyPI and the GitHub Release.

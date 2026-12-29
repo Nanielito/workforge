@@ -66,6 +66,16 @@ class PullRequestDraft(BaseModel):
     draft: bool = False
 
 
+class WorkflowRun(BaseModel):
+    id: int = Field(gt=0)
+    workflow: str | None
+    branch: str | None
+    head_sha: str
+    url: str
+    status: str
+    conclusion: str | None
+
+
 class PullRequestSummary(BaseModel):
     number: int
     url: str

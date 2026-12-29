@@ -104,6 +104,21 @@ technical references and task updates.
 Use `workforge pr-context --workspace .workforge --pr 95` to read a GitHub
 PR and its head commit's check runs.
 
+For GitHub Actions, grant **Actions: read** and use the full commit SHA
+that landed on the target branch. Set `MERGE_SHA` to that SHA. For releases,
+replace the example run ID with the `id` from the matching release row.
+
+```bash
+workforge workflow-runs -w .workforge --branch main --sha "$MERGE_SHA"
+workforge workflow-runs -w .workforge --workflow release.yml
+workforge workflow-runs -w .workforge --run-id 123456789
+```
+
+Combine branch, workflow filename or numeric ID, and SHA filters for up to
+30 recent matches. Use `--run-id` alone to recheck one run. Confirm the
+expected `head_sha`, `status` of `completed` and `conclusion` of `success`.
+An empty array means no matches. A null conclusion means no verdict yet.
+
 Use `workforge pr-list --workspace .workforge --head feature/example` to find
 open GitHub PRs for a branch owned by the configured repository owner. Add
 `--base main` to filter by target branch. The command prints a JSON array with
@@ -120,7 +135,7 @@ preview, rerun the same command with `--execute` to open the PR.
   `setup-credentials` write local workspace files.
   `record-documentation-impact` records a local suggestion.
 - Provider reads: `providers test`, `discover`, `status`, `agent-context`,
-  `item-context`, `pr-context`, and `pr-list`. `--save` writes local output where supported.
+  `item-context`, `pr-context`, `workflow-runs`, and `pr-list`. `--save` writes local output where supported.
 - Provider writes: `create` can write as configured above. `pr-create` writes
   only with `--execute`. `resume-dependencies`
   writes links only with `--execute`. `update` previews

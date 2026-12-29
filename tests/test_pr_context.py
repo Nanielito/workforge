@@ -281,3 +281,75 @@ def test_pr_context_rejects_unsupported_providers(workspace: Path, provider: str
 
     assert result.exit_code == 2
     assert f"{provider} does not support pull request context" in result.stderr
+
+
+@pytest.mark.parametrize("args,path,params", [
+    ([], "runs", {"per_page": "30"}),
+    (["--workflow", "ci.yml", "--branch", "main", "--sha", SHA],
+     "workflows/ci.yml/runs", {"per_page": "30", "branch": "main", "head_sha": SHA}),
+    (["--run-id", "42"], "runs/42", {}),
+])
+def test_workflow_runs(workspace, monkeypatch, args, path, params):
+    url = "https://github.com/owner/sample/actions/runs/42"
+    run = {"id": 42, "name": "CI", "head_branch": "main", "head_sha": SHA,
+           "html_url": url, "status": "in_progress", "conclusion": None}
+
+    def respond(request):
+        assert request.method == "GET"
+        assert request.url.path == f"/repos/owner/sample/actions/{path}"
+        assert dict(request.url.params) == params
+        return httpx.Response(200, json=run if path == "runs/42" else {"workflow_runs": [run]})
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=httpx.MockTransport(respond)
+    ))
+    result = CliRunner().invoke(app, ["workflow-runs", "-w", str(workspace), *args])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == [{
+        "id": 42, "workflow": "CI", "branch": "main", "head_sha": SHA,
+        "url": url, "status": "in_progress", "conclusion": None,
+    }]
+
+
+@pytest.mark.parametrize("outcomes", [[], ["success", "failure", "cancelled"]])
+def test_workflow_outcomes(workspace, monkeypatch, outcomes):
+    runs = [
+        {"id": i, "name": "CI", "head_branch": "main", "head_sha": SHA,
+         "html_url": f"https://github.com/owner/sample/actions/runs/{i}",
+         "status": "completed", "conclusion": outcome}
+        for i, outcome in enumerate(outcomes, 1)
+    ]
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"workflow_runs": runs}))
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=transport
+    ))
+    result = CliRunner().invoke(app, ["workflow-runs", "-w", str(workspace)])
+    assert result.exit_code == 0
+    assert [(run["status"], run["conclusion"]) for run in json.loads(result.stdout)] == [
+        ("completed", outcome) for outcome in outcomes
+    ]
+
+
+@pytest.mark.parametrize("status,message", [(403, "Actions read access"), (404, "HTTP 404"), (200, "invalid workflow")])
+def test_workflow_errors(workspace, monkeypatch, status, message):
+    def respond(request):
+        return httpx.Response(status, json={"message": "workspace-example-token"})
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda name, config, env: GitHubProvider(
+        config, env, transport=httpx.MockTransport(respond)
+    ))
+    result = CliRunner().invoke(app, ["workflow-runs", "-w", str(workspace), "--run-id", "42"])
+    assert result.exit_code == 2
+    assert message in result.stderr
+    assert "workspace-example-token" not in result.output
+
+
+@pytest.mark.parametrize("args", [
+    ["--run-id", "42", "--branch", "main"], ["--workflow", "../ci.yml"], ["--sha", "bad"],
+    ["-p", "trello"], ["-p", "jira"],
+])
+def test_workflow_invalid_options(workspace, args):
+    result = CliRunner().invoke(app, ["workflow-runs", "-w", str(workspace), *args])
+    assert result.exit_code == 2
+    if "-p" in args:
+        assert "does not support workflow runs" in result.stderr
