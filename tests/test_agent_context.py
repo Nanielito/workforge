@@ -268,3 +268,62 @@ def test_slugify_and_item_context_path() -> None:
     assert _item_context_path(Path("workspace"), Path("inbox/product-review.md"), status) == Path(
         "workspace/output/product-review/items/improve-post-install-ui.md"
     )
+
+
+@pytest.mark.parametrize("order", [("1", "2"), ("2", "1")])
+def test_item_context_saves_colliding_titles_separately(tmp_path: Path, monkeypatch, order) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: demo\n")
+    items = {
+        "1": ItemStatus(provider="trello", id="1", title="API v2"),
+        "2": ItemStatus(provider="trello", id="2", title="API-v2"),
+    }
+
+    async def statuses(*args):
+        return list(items.values())
+
+    monkeypatch.setattr("workforge.cli._load_item_statuses", statuses)
+    directory = tmp_path / "output/demo/items"
+
+    def save(item_id: str, expected: Path) -> None:
+        result = CliRunner().invoke(app, ["item-context", "demo", "-w", str(tmp_path), "-i", item_id, "--save"])
+        assert result.exit_code == 0, result.output
+        assert result.stdout.rstrip().endswith(f"Saved {expected}")
+        assert expected.read_text() == _build_item_context(items[item_id])
+
+    first, second = order
+    primary = directory / "api-v2.md"
+    alternate = directory / f"api-v2--trello-{second}.md"
+    save(first, primary)
+    save(second, alternate)
+    items[second].closed = True
+    save(second, alternate)
+    assert primary.read_text() == _build_item_context(items[first])
+    items[first].closed = True
+    save(first, primary)
+    assert alternate.read_text() == _build_item_context(items[second])
+
+
+def test_item_context_preserves_unknown_files_and_other_providers(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: demo\n")
+    directory = tmp_path / "output/demo/items"
+    directory.mkdir(parents=True)
+    primary = directory / "api.md"
+    primary.write_text("Personal notes\n\nProvider: trello\nItem ID: 1\n")
+    alternate = directory / "api--trello-1.md"
+    other = _build_item_context(ItemStatus(provider="github", id="1", title="API"))
+    alternate.write_text(other)
+    item = ItemStatus(provider="trello", id="1", title="API")
+
+    async def statuses(*args):
+        return [item]
+
+    monkeypatch.setattr("workforge.cli._load_item_statuses", statuses)
+    expected = directory / "api--trello-1-2.md"
+    for closed in (False, True):
+        item.closed = closed
+        result = CliRunner().invoke(app, ["item-context", "demo", "-w", str(tmp_path), "-i", "1", "--save"])
+        assert result.exit_code == 0, result.output
+        assert result.stdout.rstrip().endswith(f"Saved {expected}")
+        assert expected.read_text() == _build_item_context(item)
+    assert primary.read_text() == "Personal notes\n\nProvider: trello\nItem ID: 1\n"
+    assert alternate.read_text() == other

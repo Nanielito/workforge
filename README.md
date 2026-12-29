@@ -713,6 +713,14 @@ and URLs when the provider returns them.
 pending and completed tasks.
 `items/*.md` contains focused implementation context for a single provider item.
 
+For `item-context --save`, check the final `Saved` line for the actual path.
+With a saved source, titles such as `API v2` and `API-v2` both produce
+`api-v2.md`. The first item keeps that name. If the file belongs to another
+provider or ID, or its header cannot identify the owner, WorkForge tries
+`api-v2--github-42.md` for GitHub issue 42, then `api-v2--github-42-2.md`,
+and so on. Repeated saves reuse a matching context. Direct lookup still
+starts at `output/item-context/items/github-42.md` and uses the same safeguards.
+
 ## Discovering Existing Items
 
 Project-local workspaces can stay ignored by Git. To rebuild local tracking
