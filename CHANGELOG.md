@@ -1,3 +1,8 @@
+## [3.9.0] - 2026-12-29
+
+### 🚀 Features
+
+- *(github)* Query workflow run status from the CLI
 ## [3.8.0] - 2026-12-17
 
 ### 🚀 Features
@@ -10,6 +15,10 @@
 - Review coverage for workforge 3.7.0
 - *(skills)* Record multilingual scaffolding verification
 - Clarify task previews and issue closure
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.8.0
 ## [3.7.0] - 2026-12-12
 
 ### 🚀 Features
