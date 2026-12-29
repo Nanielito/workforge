@@ -1,6 +1,8 @@
 import errno
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import httpx
 import pytest
@@ -8,7 +10,7 @@ from rich.text import Text
 from typer.testing import CliRunner
 
 from workforge.cli import _output_ref_for, app
-from workforge.models import CreatedItem
+from workforge.models import CreatedItem, ItemStatus
 from workforge.output import output_dir_for, save_json
 from workforge.providers.base import DependencyError
 from workforge.providers.github import GitHubProvider
@@ -515,3 +517,59 @@ def test_jira_discovery_rejects_invalid_page(tmp_path, monkeypatch, page, later)
     assert not result.stdout
     assert result.stderr == "Discovery failed. Check your connection, workspace configuration and provider access.\n"
     assert mapping.read_bytes() == b"previous\n"
+
+
+@pytest.mark.parametrize(("command", "filename"), [("status", "status.json"), ("agent-context", "agent-context.md")])
+@pytest.mark.parametrize("failure", ["write", "replace", None])
+def test_atomic_output(tmp_path, monkeypatch, command, filename, failure):
+    (tmp_path / "workforge.yaml").write_text("name: demo\n")
+    path = tmp_path / "output/demo" / filename
+    item = ItemStatus(provider="trello", id="1", title="Revisión")
+
+    async def statuses(*args):
+        return [item]
+
+    monkeypatch.setattr("workforge.cli._load_item_statuses", statuses)
+    runner = CliRunner()
+    args = [command, "demo", "-w", str(tmp_path), "--save"]
+    first = runner.invoke(app, args)
+    assert first.exit_code == 0, first.exception
+    original = path.read_bytes()
+    assert original.endswith(b"\n") and not original.endswith(b"\n\n")
+    if command == "agent-context":
+        assert "Revisión" in original.decode("utf-8")
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600
+
+    def interrupted_file(**kwargs):
+        stream = NamedTemporaryFile(**kwargs)
+
+        def interrupt(content):
+            stream.file.write(content[:2])
+            raise OSError("write interrupted")
+
+        stream.write = interrupt
+        return stream
+
+    def fail_replace(source, target):
+        raise OSError("replace failed")
+
+    if failure == "write":
+        monkeypatch.setattr("workforge.config.NamedTemporaryFile", interrupted_file)
+    elif failure == "replace":
+        monkeypatch.setattr(Path, "replace", fail_replace)
+
+    item.title = "Updated"
+    result = runner.invoke(app, args)
+    assert list(path.parent.iterdir()) == [path]
+    if failure:
+        assert result.exit_code != 0
+        assert isinstance(result.exception, OSError)
+        assert "Saved " not in result.output
+        assert path.read_bytes() == original
+    else:
+        assert result.exit_code == 0, result.exception
+        assert result.stdout.endswith(f"Saved {path}\n")
+        assert b"Updated" in path.read_bytes()
+        if os.name == "posix":
+            assert path.stat().st_mode & 0o777 == 0o600

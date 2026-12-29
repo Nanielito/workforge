@@ -703,6 +703,11 @@ commands describe this behavior on stderr when targeting Trello.
 
 ## Output Files
 
+WorkForge writes ordinary JSON and Markdown output to a temporary file in the
+destination directory and replaces the destination only after the write succeeds.
+On POSIX, these files are private to the owner (0600), including when replacing
+a previously shared file.
+
 Saved output is grouped by input filename under the selected workspace:
 
 ```txt
