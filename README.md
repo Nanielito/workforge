@@ -611,7 +611,15 @@ Shopify asked us to explain what customer data is collected and why.
 - Validate wording against Shopify review requirements
 ```
 
-Each `##` section becomes one provider-neutral requirement.
+Each `##` heading outside a fenced code block starts a provider-neutral requirement.
+Use at least three backticks or tildes to open a block, optionally followed by
+a language name. Close it on a line of its own with the same character repeated
+at least as many times. Either fence may have up to three leading spaces.
+
+WorkForge keeps the fences and their contents in the current description,
+including indentation and blank lines. Headings, metadata and task bullets
+inside the block stay literal. An unclosed block extends to the end of the
+file, so check `workforge preview` if later requirements appear to be missing.
 
 Give a task a stable ID with `- [id: review-privacy] Review the privacy notice`.
 IDs are case-sensitive, unique per requirement, and use letters, digits,
