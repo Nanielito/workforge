@@ -345,6 +345,27 @@ def pr_context(
     _echo_json(context.model_dump())
 
 
+@app.command(help="List up to 30 recent workflow runs or look up one run by ID.")
+def workflow_runs(
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+    branch: str | None = typer.Option(None, "--branch"),
+    workflow: str | None = typer.Option(None, "--workflow", help="Workflow filename or numeric ID."),
+    sha: str | None = typer.Option(None, "--sha", help="Full commit SHA."),
+    run_id: int | None = typer.Option(None, "--run-id", help="Exact run ID. Use without filters."),
+) -> None:
+    try:
+        runtime = load_workspace(workspace)
+        name = provider or runtime.config.default_provider
+        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        runs = asyncio.run(adapter.workflow_runs(branch=branch, workflow=workflow, sha=sha, run_id=run_id))
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
+    except (OSError, ValueError, yaml.YAMLError):
+        raise typer.BadParameter("Could not load the workspace provider for workflow runs.") from None
+    _echo_json([run.model_dump() for run in runs])
+
+
 @app.command(help="List open pull requests for a branch in the workspace repository.")
 def pr_list(
     workspace: Path = typer.Option(..., "--workspace", "-w"),

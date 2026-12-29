@@ -11,6 +11,7 @@ from workforge.models import (
     PullRequestCheck,
     PullRequestContext,
     PullRequestDraft,
+    WorkflowRun,
     PullRequestSummary,
     Requirement,
     TaskStatus,
@@ -363,6 +364,56 @@ class GitHubProvider(PlanningProvider):
             for value in (self.owner, self.repository)
         ):
             raise ItemLookupError("Invalid GitHub repository configuration. Check owner and repository.")
+
+    async def workflow_runs(
+        self, *, branch: str | None = None, workflow: str | None = None,
+        sha: str | None = None, run_id: int | None = None,
+    ) -> list[WorkflowRun]:
+        self._require_repository_lookup_configuration()
+        url = f"https://api.github.com/repos/{self.owner}/{self.repository}/actions"
+        params = {}
+        if run_id is not None:
+            if run_id <= 0 or any(value is not None for value in (branch, workflow, sha)):
+                raise ItemLookupError("Provide a positive run ID without filters.")
+            url += f"/runs/{run_id}"
+        else:
+            if workflow is not None:
+                if not re.fullmatch(r"[0-9]+|[A-Za-z0-9_.-]+[.]ya?ml", workflow):
+                    raise ItemLookupError("Provide a workflow ID or YAML filename.")
+                url += f"/workflows/{workflow}"
+            url += "/runs"
+            params["per_page"] = "30"
+            if branch is not None:
+                if not branch.strip():
+                    raise ItemLookupError("Provide a non-empty branch.")
+                params["branch"] = branch
+            if sha is not None:
+                if not re.fullmatch(r"[a-fA-F0-9]{40}", sha):
+                    raise ItemLookupError("Provide a full commit SHA.")
+                params["head_sha"] = sha
+
+        try:
+            async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
+                response = await client.get(url, headers=self._rest_headers(), params=params)
+                response.raise_for_status()
+                data = response.json()
+            runs = [data] if run_id is not None else data["workflow_runs"]
+            if not isinstance(runs, list):
+                raise ValueError
+            return [WorkflowRun.model_validate({
+                "id": run["id"], "workflow": run["name"], "branch": run["head_branch"],
+                "head_sha": run["head_sha"], "url": run["html_url"],
+                "status": run["status"], "conclusion": run["conclusion"],
+            }, strict=True) for run in runs]
+        except httpx.HTTPStatusError as error:
+            status = error.response.status_code
+            raise ItemLookupError(
+                f"GitHub workflow lookup failed (HTTP {status}). Check repository, workflow or run ID and Actions read access."
+            ) from None
+        except httpx.RequestError:
+            raise ItemLookupError("GitHub workflow lookup failed. Check network access.") from None
+        except (ValueError, KeyError, TypeError):
+            raise ItemLookupError("GitHub returned invalid workflow run data.") from None
 
     async def list_open_pull_requests(self, head: str, base: str | None = None) -> list[PullRequestSummary]:
         if not head.strip() or (base is not None and not base.strip()):

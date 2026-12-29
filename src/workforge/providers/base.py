@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement, TaskUpdateComparison
+from workforge.models import CreatedItem, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement, WorkflowRun, TaskUpdateComparison
 
 
 class CreationError(RuntimeError):
@@ -52,6 +52,12 @@ class PlanningProvider(ABC):
 
     async def get_pull_request_context(self, number: str) -> PullRequestContext:
         raise ItemLookupError(f"{self.name} does not support pull request context.")
+
+    async def workflow_runs(
+        self, *, branch: str | None = None, workflow: str | None = None,
+        sha: str | None = None, run_id: int | None = None,
+    ) -> list[WorkflowRun]:
+        raise ItemLookupError(f"{self.name} does not support workflow runs.")
 
     async def list_open_pull_requests(self, head: str, base: str | None = None) -> list[PullRequestSummary]:
         raise ItemLookupError(f"{self.name} does not support pull request discovery.")

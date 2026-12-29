@@ -119,6 +119,8 @@ GitHub Actions runs on pull requests and pushes to `main`.
 - Tests run on Python 3.11, 3.12, and 3.13.
 - The package build is validated with `python -m build`.
 
+See [Check GitHub Actions](#check-github-actions) for post-merge CI and release verification.
+
 ## Technical documentation
 
 - [Documentation map](https://github.com/Nanielito/workforge/blob/main/docs/README.md)
@@ -408,6 +410,48 @@ Check provider credentials and workspace configuration:
 ```bash
 workforge providers test --workspace workspaces/trello-example --provider trello
 ```
+
+### Check GitHub Actions
+
+Use `pr-context` for checks on a PR’s head commit. Use `workflow-runs` to
+inspect GitHub Actions in the workspace repository, even without a PR.
+This read-only command needs **Actions: read** on a fine-grained token.
+Add `-p github` if GitHub is not the workspace default.
+
+**After a merge**, use the full SHA that landed on the target branch.
+For the current tip of `main` in a checkout of the same repository, run:
+
+```bash
+git fetch origin main
+workforge workflow-runs -w .workforge --branch main --workflow ci.yml --sha "$(git rev-parse FETCH_HEAD)"
+```
+
+If another commit has landed since the merge, pass the original merge SHA
+instead. Replace `ci.yml` with your workflow filename or numeric workflow ID.
+
+**For a release**, find the intended run by its SHA and URL, then use its
+`id` to check it again. Replace the example ID with the one returned.
+
+```bash
+workforge workflow-runs -w .workforge --workflow release.yml
+workforge workflow-runs -w .workforge --run-id 123456789
+```
+
+Combine any of `--branch`, `--workflow` and `--sha` to narrow the 30 most
+recent matching runs. Omit all three for repository-wide results.
+`--run-id` takes a single positive integer and excludes those filters.
+Both modes print a JSON array with `id`, `workflow`, `branch`, `head_sha`,
+`url`, `status` and `conclusion` for each run.
+
+| Result | Interpretation |
+| --- | --- |
+| `[]` | No matches. Verify the filters and whether the workflow started. |
+| `queued` or `in_progress` with `null` conclusion | Check the same run ID again later. |
+| `completed` with `success` | This run passed. Verify each expected workflow for the same SHA. |
+| `completed` with `failure` or `cancelled` | Open the run’s `url` to investigate. |
+
+Exit code zero means the query succeeded. A missing or inaccessible run ID
+raises an error. Check the repository, ID and token permissions.
 
 ## Workspace Layout
 

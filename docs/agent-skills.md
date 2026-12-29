@@ -203,6 +203,10 @@ previews any concrete follow-up requirements locally.
 For a GitHub PR, it can use `workforge pr-context` to confirm merge status and
 report the checks for the PR head revision when that evidence is missing.
 
+For separate evidence after a merge, query the exact target-branch commit
+with [`workforge workflow-runs`](../README.md#check-github-actions). Record
+its SHA and run URL separately from the PR head checks.
+
 ## Verify a published release
 
 Install the [`verify-workforge-release` skill](../skills/verify-workforge-release/SKILL.md)
