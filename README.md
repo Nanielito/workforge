@@ -246,6 +246,10 @@ Discover existing provider items by label and rebuild `items.json`:
 workforge discover workspaces/trello-example/inbox/sample-requirements.md --workspace workspaces/trello-example --provider trello --label shopify --save
 ```
 
+If a provider request fails during discovery, WorkForge exits with code 1 and
+reports the failure on stderr. It prints no partial JSON and leaves any existing
+`items.json` unchanged, even if earlier pages succeeded.
+
 GitHub discovery can also filter by assignee and configured Project status:
 
 ```bash

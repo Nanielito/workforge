@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
 from typing import Any
 
+import httpx
 import typer
 import yaml
 
@@ -720,7 +721,13 @@ async def _discover(
     selected_provider = provider_name or runtime.config.default_provider
     provider_config = runtime.config.providers.get(selected_provider, {})
     provider = build_provider(selected_provider, provider_config, runtime.env)
-    discovered = [item.model_dump() for item in await provider.discover_items(label, assignee, status)]
+    try:
+        items = await provider.discover_items(label, assignee, status)
+    except (httpx.HTTPError, RuntimeError, ValueError):
+        typer.echo("Discovery failed. Check your connection, workspace configuration and provider access.", err=True)
+        raise typer.Exit(1) from None
+
+    discovered = [item.model_dump() for item in items]
     _echo_json(discovered)
 
     if save:

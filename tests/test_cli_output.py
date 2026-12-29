@@ -396,3 +396,47 @@ def test_save_output_writes_json_file(tmp_path: Path) -> None:
 
     assert output_path == workspace / "output" / "requirements" / "items.json"
     assert output_path.read_text() == '[\n  {\n    "title": "Fix UI"\n  }\n]\n'
+
+
+@pytest.mark.parametrize(
+    ("adapter", "config", "env"),
+    [
+        (GitHubProvider, {"owner": "demo", "repository": "sample", "project_number": 1}, {"GITHUB_TOKEN": "example"}),
+        (TrelloProvider, {"list_id": "list"}, {"TRELLO_API_KEY": "example", "TRELLO_API_TOKEN": "example"}),
+        (
+            JiraProvider,
+            {"site_url": "https://jira.example.org", "project_key": "DEMO", "issue_type": "Task"},
+            {"JIRA_EMAIL": "user@example.org", "JIRA_API_TOKEN": "example"},
+        ),
+    ],
+    ids=["github", "trello", "jira"],
+)
+@pytest.mark.parametrize("failure", ["connection", "timeout", "rejected"])
+def test_discover_reports_safe_failure_without_replacing_items(tmp_path, monkeypatch, adapter, config, env, failure):
+    (tmp_path / "workforge.yaml").write_text("name: discovery\n")
+    mapping = tmp_path / "output/discovered/items.json"
+    mapping.parent.mkdir(parents=True)
+    original = '[{"id":"previous"}]\n'
+    mapping.write_text(original)
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        if failure == "connection":
+            raise httpx.ConnectError("private request details", request=request)
+        if failure == "timeout":
+            raise httpx.ReadTimeout("private request details", request=request)
+        if adapter is JiraProvider and len(requests) == 1:
+            return httpx.Response(200, json={"issues": [{"key": "DEMO-1"}], "nextPageToken": "more"})
+        return httpx.Response(403, json={"errorMessages": ["private request details"]})
+
+    provider = adapter(config, env, transport=httpx.MockTransport(respond))
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    result = CliRunner().invoke(app, ["discover", "-w", str(tmp_path), "-p", provider.name, "--save"])
+
+    assert len(requests) == (2 if adapter is JiraProvider and failure == "rejected" else 1)
+    assert mapping.read_text() == original
+    assert isinstance(result.exception, SystemExit)
+    assert result.exit_code == 1
+    assert not result.stdout
+    assert result.stderr == "Discovery failed. Check your connection, workspace configuration and provider access.\n"
