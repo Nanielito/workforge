@@ -51,6 +51,7 @@ def test_item_context_reads_one_github_issue_without_saved_items(github_workspac
     assert "Completion Command" not in result.stdout
     saved = list((github_workspace / "output/item-context/items").iterdir())
     assert [path.name for path in saved] == ["github-61.md"]
+    assert result.stdout.rstrip().endswith(f"Saved {saved[0]}")
     assert "Resume dependencies" in saved[0].read_text()
     assert not list(github_workspace.rglob("items.json"))
 

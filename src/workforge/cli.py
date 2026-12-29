@@ -776,7 +776,8 @@ async def _item_context(
         output = _build_item_context(status, has_source=False)
         typer.echo(output)
         if save:
-            _save_text_path(workspace / "output/item-context/items" / f"{status.provider}-{status.id}.md", output)
+            path = workspace / "output/item-context/items" / f"{status.provider}-{status.id}.md"
+            _save_item_context(path, status, output)
         return
 
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
@@ -788,7 +789,7 @@ async def _item_context(
     typer.echo(output)
     if save:
         output_path = _item_context_path(runtime.path, input_file, status)
-        _save_text_path(output_path, output)
+        _save_item_context(output_path, status, output)
 
 
 async def _complete_task(
@@ -1311,11 +1312,39 @@ def _save_text_output(workspace_path: Path, input_file: Path, filename: str, pay
     return output_path
 
 
-def _save_text_path(output_path: Path, payload: str) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(payload)
-    typer.echo(f"Saved {output_path}")
-    return output_path
+def _save_item_context(path: Path, status: ItemStatus, payload: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    candidate = path
+    suffix = _slugify(f"{status.provider}-{status.id}")
+    attempt = 1
+    while True:
+        try:
+            with candidate.open("x", encoding="utf-8") as stream:
+                stream.write(payload)
+            break
+        except FileExistsError:
+            if _matches_context(candidate, status):
+                write_local_file(candidate, payload)
+                break
+            number = "" if attempt == 1 else f"-{attempt}"
+            candidate = path.with_name(f"{path.stem}--{suffix}{number}.md")
+            attempt += 1
+    typer.echo(f"Saved {candidate}")
+
+
+def _matches_context(path: Path, status: ItemStatus) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        with path.open(encoding="utf-8") as stream:
+            return (
+                stream.readline().startswith("# ")
+                and stream.readline() == "\n"
+                and stream.readline() == f"Provider: {status.provider}\n"
+                and stream.readline() == f"Item ID: {status.id}\n"
+            )
+    except (OSError, UnicodeError):
+        return False
 
 
 def _echo_json(payload: Any) -> None:
