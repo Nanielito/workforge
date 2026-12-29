@@ -84,7 +84,7 @@ def test_pr_list_outputs_matching_pull_requests(workspace: Path, monkeypatch, ba
         return httpx.Response(200, json=pulls[page - 1 : page], headers=headers)
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     args = ["pr-list", "-w", str(workspace), "--head", "feature/example"]
@@ -117,7 +117,7 @@ def test_pr_list_reports_safe_errors(workspace: Path, monkeypatch, status: int, 
         return httpx.Response(status, json={"message": "private response detail"})
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     result = CliRunner().invoke(app, ["pr-list", "-w", str(workspace), "--head", "feature/example"])
@@ -174,7 +174,7 @@ def test_pr_create_uses_workspace_and_requires_execute(
         return httpx.Response(201, json=PULL | {"draft": draft})
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     args = [
@@ -261,7 +261,7 @@ def test_pr_context_reads_paginated_checks_for_the_merged_pr_head_sha(workspace:
         return httpx.Response(200, json={"check_runs": [{"name": "Build", "status": "queued", "conclusion": None}]})
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95"])
@@ -304,7 +304,7 @@ def test_pr_context_preserves_empty_checks_and_reports_safe_errors(
         return httpx.Response(status, json=payload)
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95"])
@@ -325,7 +325,7 @@ def test_pr_context_validates_head_sha_before_querying_checks(workspace: Path, m
         return httpx.Response(200, json=PULL | {"head": {"ref": "feature/example", "sha": "main"}})
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95"])
@@ -373,7 +373,7 @@ def test_workflow_runs(workspace, monkeypatch, args, path, params):
         return httpx.Response(200, json=run if path == "runs/42" else {"workflow_runs": [run]})
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     result = CliRunner().invoke(app, ["workflow-runs", "-w", str(workspace), *args])
@@ -407,7 +407,8 @@ def test_workflow_outcomes(workspace, monkeypatch, outcomes):
     ]
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"workflow_runs": runs}))
     monkeypatch.setattr(
-        "workforge.cli.build_provider", lambda name, config, env: GitHubProvider(config, env, transport=transport)
+        "workforge.providers.registry.build_provider",
+        lambda name, config, env: GitHubProvider(config, env, transport=transport),
     )
     result = CliRunner().invoke(app, ["workflow-runs", "-w", str(workspace)])
     assert result.exit_code == 0
@@ -422,7 +423,7 @@ def test_workflow_errors(workspace, monkeypatch, status, message):
         return httpx.Response(status, json={"message": "workspace-example-token"})
 
     monkeypatch.setattr(
-        "workforge.cli.build_provider",
+        "workforge.providers.registry.build_provider",
         lambda name, config, env: GitHubProvider(config, env, transport=httpx.MockTransport(respond)),
     )
     result = CliRunner().invoke(app, ["workflow-runs", "-w", str(workspace), "--run-id", "42"])
@@ -446,3 +447,13 @@ def test_workflow_invalid_options(workspace, args):
     assert result.exit_code == 2
     if "-p" in args:
         assert "does not support workflow runs" in result.stderr
+
+
+def test_pr_context_reports_invalid_workspace_without_echoing_yaml(workspace: Path) -> None:
+    (workspace / "workforge.yaml").write_text("name: [invalid-input")
+    result = CliRunner().invoke(app, ["pr-context", "-w", str(workspace), "--pr", "95"])
+
+    assert result.exit_code == 2
+    assert "Could not load the workspace provider" in result.stderr
+    assert "invalid-input" not in result.stderr
+    assert not result.stdout

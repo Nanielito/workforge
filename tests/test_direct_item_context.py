@@ -116,7 +116,7 @@ def close_issue(github_workspace, monkeypatch):
             return httpx.Response(200, json=issue)
 
         monkeypatch.setattr(
-            "workforge.cli.build_provider",
+            "workforge.providers.registry.build_provider",
             lambda name, settings, env: GitHubProvider(settings, env, transport=httpx.MockTransport(respond)),
         )
         result = CliRunner().invoke(app, ["close-item", "-w", str(github_workspace), "--item", "61", *args])
