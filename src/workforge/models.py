@@ -1,18 +1,20 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 Priority = Literal["low", "medium", "high", "urgent"]
 
 
+# Use type comments so Pydantic keeps deriving serialization schemas from model fields.
 class WorkTask(BaseModel):
     title: str
     done: bool = False
     id: str | None = None
 
     @model_serializer(mode="wrap")
-    def _serialize(self, handler):
-        data = handler(self)
+    def _serialize(self, handler: SerializerFunctionWrapHandler):
+        # type: (...) -> dict[str, object]
+        data: dict[str, object] = handler(self)
         if self.id is None:
             data.pop("id", None)
         return data
@@ -32,8 +34,9 @@ class Requirement(BaseModel):
     depends_on: list[str] = Field(default_factory=list)
 
     @model_serializer(mode="wrap")
-    def _serialize(self, handler):
-        data = handler(self)
+    def _serialize(self, handler: SerializerFunctionWrapHandler):
+        # type: (...) -> dict[str, object]
+        data: dict[str, object] = handler(self)
         if not self.technical_references:
             data.pop("technical_references", None)
         if self.requirement_id is None:
