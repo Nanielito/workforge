@@ -396,18 +396,28 @@ class JiraProvider(PlanningProvider):
                     response = await client.post("/rest/api/3/search/jql", json=body)
                     response.raise_for_status()
                     page = response.json()
-                    discovered.extend(
-                        CreatedItem(
-                            provider=self.name,
-                            id=issue["key"],
-                            url=f"{self.site_url}/browse/{issue['key']}",
-                            title=issue.get("fields", {}).get("summary") or issue["key"],
+                    if not isinstance(page, dict) or not isinstance(page.get("issues"), list):
+                        raise ValueError("Invalid Jira discovery page")
+                    for issue in page["issues"]:
+                        key = issue.get("key") if isinstance(issue, dict) else None
+                        if not isinstance(key, str) or not key.strip():
+                            raise ValueError("Invalid Jira issue key")
+                        fields = issue.get("fields", {})
+                        if not isinstance(fields, dict):
+                            raise ValueError("Invalid Jira issue fields")
+                        summary = fields.get("summary")
+                        if summary is not None and not isinstance(summary, str):
+                            raise ValueError("Invalid Jira issue summary")
+                        discovered.append(
+                            CreatedItem(
+                                provider=self.name, id=key, url=f"{self.site_url}/browse/{key}", title=summary or key
+                            )
                         )
-                        for issue in page.get("issues", [])
-                    )
                     next_page_token = page.get("nextPageToken")
-                    if not next_page_token:
+                    if next_page_token is None:
                         break
+                    if not isinstance(next_page_token, str) or not next_page_token.strip():
+                        raise ValueError("Invalid Jira pagination token")
         except (httpx.HTTPError, ValueError) as error:
             raise RuntimeError(f"Jira request failed: {self._safe_message(error)}") from error
 
