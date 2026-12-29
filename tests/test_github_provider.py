@@ -6,8 +6,8 @@ import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
 from workforge.providers.base import DependencyError
-from workforge.providers.github import (
-    GitHubProvider,
+from workforge.providers.github import GitHubProvider
+from workforge.providers.github_markdown import (
     _build_issue_body,
     _complete_task_in_issue_body,
     _sync_tasks_in_issue_body,
@@ -632,3 +632,18 @@ def test_close_unfinished_example_before_appending_tasks(marker: str) -> None:
     assert _sync_tasks_in_issue_body(example, requirement) == expected
     assert _sync_tasks_in_issue_body(expected, requirement) == expected
     assert [task.title for task in _task_statuses_from_issue_body(expected)] == ["Actual"]
+
+
+@pytest.mark.parametrize(
+    ("reference", "message"),
+    [
+        ("Missing", "Task not found: Missing"),
+        ("Review", "Multiple tasks matched 'Review': Review API, Review UI, Review UI"),
+        ("Review UI", "Multiple tasks matched exactly: Review UI"),
+    ],
+)
+def test_completion_rejects_missing_or_ambiguous_references(reference: str, message: str) -> None:
+    body = "## Tasks\n\n- [ ] Review API\n- [ ] Review UI\n- [x] Review UI"
+    with pytest.raises(ValueError) as error:
+        _complete_task_in_issue_body(body, reference)
+    assert str(error.value) == message
