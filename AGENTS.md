@@ -71,7 +71,8 @@ The main flow is:
 
 Use Ruff for formatting and linting. The rules in `pyproject.toml` allow Typer's
 `Argument` and `Option` declarations as parameter defaults. Keep B008 enabled
-for other function calls. Static type checking is pending (#178).
+for other function calls. Run strict mypy checks on the shared models
+and provider contract using the scope in `pyproject.toml`.
 
 ## Tests and verification
 
@@ -96,6 +97,7 @@ Before handing off a completed code change, run the full local CI equivalent:
 ```bash
 ruff check src tests
 ruff format --check src tests
+python -m mypy
 python -m pytest
 python -m build
 ```
