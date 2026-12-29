@@ -10,15 +10,14 @@ from workforge.cli import (
     _find_created_item,
     _find_created_item_by_title,
     _find_item_status,
-    _item_context_path,
     _load_created_items,
     _load_documentation_impacts,
     _load_technical_references,
-    _slugify,
     app,
 )
 from workforge.config import WorkspaceConfig, WorkspaceRuntime
 from workforge.models import CreatedItem, ItemStatus, TaskStatus
+from workforge.output import item_context_path, slugify
 from workforge.providers.trello import TrelloProvider
 
 
@@ -78,9 +77,17 @@ def test_context_commands_reload_impacts_and_skip_ambiguous_references(
     assert result.exit_code == 0, result.exception
 
     monkeypatch.setattr("workforge.cli.build_provider", build_provider)
+    unsaved = runner.invoke(app, ["agent-context", *options])
+    assert unsaved.exit_code == 0, unsaved.output
+    assert not (output / "agent-context.md").exists()
     result = runner.invoke(app, ["agent-context", *options, "--save"])
     assert result.exit_code == 0, result.exception
-    context = (output / "agent-context.md").read_text()
+    path = output / "agent-context.md"
+    context = path.read_text()
+    assert context.endswith("\n") and not context.endswith("\n\n")
+    assert unsaved.stdout == context + "\n"
+    assert result.stdout == f"{unsaved.stdout}Saved {path}\n"
+    assert not unsaved.stderr and not result.stderr
     assert "docs/review.md" in context
     assert "Technical References" not in context
     assert "## Legacy" in context
@@ -264,8 +271,8 @@ def test_build_item_context_focuses_on_one_item() -> None:
 def test_slugify_and_item_context_path() -> None:
     status = ItemStatus(provider="test-provider", id="item-1", title="Improve post-install UI")
 
-    assert _slugify(status.title) == "improve-post-install-ui"
-    assert _item_context_path(Path("workspace"), Path("inbox/product-review.md"), status) == Path(
+    assert slugify(status.title) == "improve-post-install-ui"
+    assert item_context_path(Path("workspace"), Path("inbox/product-review.md"), status) == Path(
         "workspace/output/product-review/items/improve-post-install-ui.md"
     )
 

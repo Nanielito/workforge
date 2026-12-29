@@ -1,14 +1,12 @@
 import asyncio
 import json
-import re
 import sys
-import unicodedata
 import warnings
 from getpass import GetPassWarning, getpass
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
-from tempfile import NamedTemporaryFile, mkdtemp
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 import httpx
@@ -26,6 +24,8 @@ from workforge.core.dependencies import SavedDependencyItem, load_dependency_pai
 from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
+from workforge.output import item_context_path, save_item_context, save_json, save_partial_creation, save_text
+from workforge.output import output_dir_for as _output_dir_for
 from workforge.providers.base import CreationError, DependencyError, ItemLookupError
 from workforge.providers.registry import (
     build_provider,
@@ -160,7 +160,7 @@ def _preview_requirements(
     else:
         _echo_json(output)
     if save:
-        _save_output(runtime.path, input_file, "preview.json", output)
+        _report_saved(save_json(runtime.path, input_file, "preview.json", output))
 
 
 @app.command(help="Preview requirements or create items in the provider.")
@@ -600,7 +600,7 @@ async def _create(
                 _echo_json(created)
                 if save:
                     try:
-                        path = _save_partial_creation(runtime.path, input_file, created)
+                        path = save_partial_creation(runtime.path, input_file, created)
                     except OSError:
                         typer.echo(
                             "Could not save partial items locally. Keep the item references printed above.", err=True
@@ -621,7 +621,7 @@ async def _create(
             except Exception as error:
                 if save:
                     try:
-                        _save_output(runtime.path, input_file, "items.json", created)
+                        _report_saved(save_json(runtime.path, input_file, "items.json", created))
                     except OSError:
                         _echo_json(created)
                         typer.echo("Could not save items.json. Keep the JSON printed to stdout.", err=True)
@@ -635,7 +635,7 @@ async def _create(
                 raise typer.Exit(1) from None
     _echo_json(created)
     if save:
-        _save_output(runtime.path, input_file, "items.json", created)
+        _report_saved(save_json(runtime.path, input_file, "items.json", created))
 
 
 def _created_item_reference(requirement: Requirement, item: CreatedItem) -> dict[str, Any]:
@@ -731,7 +731,7 @@ async def _discover(
     _echo_json(discovered)
 
     if save:
-        _save_output(runtime.path, _output_ref_for(input_file, output_name), "items.json", discovered)
+        _report_saved(save_json(runtime.path, _output_ref_for(input_file, output_name), "items.json", discovered))
 
 
 async def _status(input_file: Path, workspace: Path, provider_name: str | None, save: bool) -> None:
@@ -740,7 +740,7 @@ async def _status(input_file: Path, workspace: Path, provider_name: str | None, 
     output = [status.model_dump() for status in statuses]
     _echo_json(output)
     if save:
-        _save_output(runtime.path, input_file, "status.json", output)
+        _report_saved(save_json(runtime.path, input_file, "status.json", output))
 
 
 async def _agent_context(input_file: Path, workspace: Path, provider_name: str | None, save: bool) -> None:
@@ -753,7 +753,7 @@ async def _agent_context(input_file: Path, workspace: Path, provider_name: str |
     )
     typer.echo(output)
     if save:
-        _save_text_output(runtime.path, input_file, "agent-context.md", output)
+        _report_saved(save_text(runtime.path, input_file, "agent-context.md", output))
 
 
 async def _item_context(
@@ -777,7 +777,7 @@ async def _item_context(
         typer.echo(output)
         if save:
             path = workspace / "output/item-context/items" / f"{status.provider}-{status.id}.md"
-            _save_item_context(path, status, output)
+            _report_saved(save_item_context(path, status, output))
         return
 
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
@@ -788,8 +788,8 @@ async def _item_context(
     )
     typer.echo(output)
     if save:
-        output_path = _item_context_path(runtime.path, input_file, status)
-        _save_item_context(output_path, status, output)
+        output_path = item_context_path(runtime.path, input_file, status)
+        _report_saved(save_item_context(output_path, status, output))
 
 
 async def _complete_task(
@@ -885,10 +885,12 @@ async def _refresh_saved_context(
 ) -> None:
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
     status_output = [status.model_dump() for status in statuses]
-    _save_output(runtime.path, input_file, "status.json", status_output)
+    _report_saved(save_json(runtime.path, input_file, "status.json", status_output))
     references = _load_technical_references(runtime, input_file, provider_name)
     impacts = _load_documentation_impacts(runtime.path, input_file)
-    _save_text_output(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses, references, impacts))
+    _report_saved(
+        save_text(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses, references, impacts))
+    )
 
 
 async def _load_item_statuses(
@@ -1118,22 +1120,6 @@ def _format_task_line(task: Any) -> str:
     return f"- {task.title}{suffix}"
 
 
-def _output_dir_for(workspace_path: Path, input_file: Path) -> Path:
-    return workspace_path / "output" / input_file.stem
-
-
-def _item_context_path(workspace_path: Path, input_file: Path, status: ItemStatus) -> Path:
-    return _output_dir_for(workspace_path, input_file) / "items" / f"{_slugify(status.title)}.md"
-
-
-def _slugify(value: str) -> str:
-    normalized = unicodedata.normalize("NFKD", value.casefold())
-    normalized = "".join(character for character in normalized if not unicodedata.combining(character))
-    normalized = re.sub(r"[^a-z0-9]+", "-", normalized)
-    normalized = normalized.strip("-")
-    return normalized or "item"
-
-
 def _output_ref_for(input_file: Path | None, output_name: str) -> Path:
     return input_file or Path(output_name)
 
@@ -1272,79 +1258,8 @@ def _project_workspace_gitignore_block(workspace_path: Path) -> str:
     return f"{workspace_ref}/.env\n{workspace_ref}/output/\n"
 
 
-def _save_partial_creation(workspace: Path, input_file: Path, items: list[dict[str, Any]]) -> Path:
-    output_dir = _output_dir_for(workspace, input_file)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / "items.json"
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_dir, delete=False) as temporary:
-        temporary_path = Path(temporary.name)
-        try:
-            temporary.write(json.dumps(items, indent=2) + "\n")
-            temporary.close()
-            # Publish the complete map without replacing an existing batch.
-            try:
-                path.hardlink_to(temporary_path)
-            except OSError:
-                prefix = f"{_slugify(output_dir.name)[:80]}-partial-"
-                recovery_dir = Path(mkdtemp(prefix=prefix, dir=output_dir.parent))
-                path = recovery_dir / "items.json"
-                temporary_path.replace(path)
-        finally:
-            temporary_path.unlink(missing_ok=True)
-    return path
-
-
-def _save_output(workspace_path: Path, input_file: Path, filename: str, payload: Any) -> Path:
-    output_dir = _output_dir_for(workspace_path, input_file)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / filename
-    output_path.write_text(json.dumps(payload, indent=2) + "\n")
-    typer.echo(f"Saved {output_path}")
-    return output_path
-
-
-def _save_text_output(workspace_path: Path, input_file: Path, filename: str, payload: str) -> Path:
-    output_dir = _output_dir_for(workspace_path, input_file)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / filename
-    output_path.write_text(payload)
-    typer.echo(f"Saved {output_path}")
-    return output_path
-
-
-def _save_item_context(path: Path, status: ItemStatus, payload: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    candidate = path
-    suffix = _slugify(f"{status.provider}-{status.id}")
-    attempt = 1
-    while True:
-        try:
-            with candidate.open("x", encoding="utf-8") as stream:
-                stream.write(payload)
-            break
-        except FileExistsError:
-            if _matches_context(candidate, status):
-                write_local_file(candidate, payload)
-                break
-            number = "" if attempt == 1 else f"-{attempt}"
-            candidate = path.with_name(f"{path.stem}--{suffix}{number}.md")
-            attempt += 1
-    typer.echo(f"Saved {candidate}")
-
-
-def _matches_context(path: Path, status: ItemStatus) -> bool:
-    if path.is_symlink() or not path.is_file():
-        return False
-    try:
-        with path.open(encoding="utf-8") as stream:
-            return (
-                stream.readline().startswith("# ")
-                and stream.readline() == "\n"
-                and stream.readline() == f"Provider: {status.provider}\n"
-                and stream.readline() == f"Item ID: {status.id}\n"
-            )
-    except (OSError, UnicodeError):
-        return False
+def _report_saved(path: Path) -> None:
+    typer.echo(f"Saved {path}")
 
 
 def _echo_json(payload: Any) -> None:
