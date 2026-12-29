@@ -59,6 +59,20 @@ The main flow is:
 - Update README examples or design docs when user-facing commands, configuration, provider behavior, or output contracts change.
 - Do not manually edit release versions or generated changelog entries as part of ordinary feature work; the release workflow owns them.
 
+## Python development standards
+
+- Follow PEP 8 with a project line length of 120 characters. Use descriptive English names, grouped imports, and Python 3.11 syntax such as `list[str]` and `Path | None`. Preserve literal output and fixtures when wrapping would change their meaning.
+- Annotate public parameters and return values. Keep unstructured provider payloads near the adapter boundary. Validate external data before relying on its shape and reuse domain models for shared behavior.
+- Give each function one clear responsibility. Prefer straightforward functions and early returns. Introduce a class for shared state or an established interface. Extract duplication when real callers share behavior and failure semantics.
+- Keep Typer options and presentation in the CLI. Pass workspace configuration and environment explicitly. Keep preview paths free of external writes and preserve the order of validation, remote operations, and local saves.
+- Catch specific exceptions where recovery is possible. At a batch boundary, preserve confirmed remote results even if local persistence fails. Report safe recovery steps without raw provider responses or credentials.
+- Document non-obvious contracts and side effects in docstrings. Use comments to explain constraints that the code cannot express.
+- For a refactor, identify affected callers and verify existing behavior before and after extraction. Cover provider selection, output streams, saved files, and failure paths where applicable. Separate mechanical formatting from behavior changes.
+
+Use Ruff for formatting and linting. The rules in `pyproject.toml` allow Typer's
+`Argument` and `Option` declarations as parameter defaults. Keep B008 enabled
+for other function calls. Static type checking is pending (#178).
+
 ## Tests and verification
 
 For routine test runs, use `rtk pytest` if RTK is installed and the development virtual environment is active. Use `python -m pytest` when you need the full output or RTK is unavailable.
@@ -80,6 +94,8 @@ python -m pytest tests/test_<area>.py
 Before handing off a completed code change, run the full local CI equivalent:
 
 ```bash
+ruff check src tests
+ruff format --check src tests
 python -m pytest
 python -m build
 ```
