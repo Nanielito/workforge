@@ -29,7 +29,7 @@ def save_text(workspace_path: Path, input_file: Path, filename: str, payload: st
     output_dir = output_dir_for(workspace_path, input_file)
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / filename
-    output_path.write_text(payload)
+    write_local_file(output_path, payload)
     return output_path
 
 
