@@ -6,7 +6,6 @@ from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import CreatedItem, ItemStatus, ProviderCheck, Requirement, TaskStatus
 from workforge.providers.base import CreationError, DependencyError, PlanningProvider
 
-
 _DEPENDENCIES = "Dependencies (WorkForge)"
 _DEPENDENCY_LINK = "[WorkForge prerequisite]("
 
@@ -38,7 +37,11 @@ class TrelloProvider(PlanningProvider):
     async def check(self) -> ProviderCheck:
         if error := self._configuration_error():
             return ProviderCheck(provider=self.name, ok=False, message=error)
-        if not isinstance(self.list_id, str) or not self.list_id.isascii() or not self.list_id.replace("-", "").isalnum():
+        if (
+            not isinstance(self.list_id, str)
+            or not self.list_id.isascii()
+            or not self.list_id.replace("-", "").isalnum()
+        ):
             return ProviderCheck(provider=self.name, ok=False, message="Invalid providers.trello.list_id.")
 
         try:
@@ -56,8 +59,12 @@ class TrelloProvider(PlanningProvider):
             return ProviderCheck(provider=self.name, ok=False, message="Trello could not verify the destination list.")
 
         if closed is not False:
-            return ProviderCheck(provider=self.name, ok=False, message="The Trello destination list is closed or invalid.")
-        return ProviderCheck(provider=self.name, ok=True, message="Trello read access verified for the destination list.")
+            return ProviderCheck(
+                provider=self.name, ok=False, message="The Trello destination list is closed or invalid."
+            )
+        return ProviderCheck(
+            provider=self.name, ok=True, message="Trello read access verified for the destination list."
+        )
 
     def _configuration_error(self) -> str | None:
         credentials = {"TRELLO_API_KEY": self.api_key, "TRELLO_API_TOKEN": self.api_token}
@@ -163,13 +170,16 @@ class TrelloProvider(PlanningProvider):
             managed = [checklist for checklist in checklists if checklist.get("name") == "Tasks"]
             completed = task_completion(
                 requirement.tasks,
-                [(entry["name"], entry.get("state") == "complete")
-                 for checklist in managed for entry in checklist.get("checkItems", [])],
+                [
+                    (entry["name"], entry.get("state") == "complete")
+                    for checklist in managed
+                    for entry in checklist.get("checkItems", [])
+                ],
             )
             updated_checklists = [checklist for checklist in checklists if checklist not in managed]
             if requirement.tasks:
                 checklist = await self._create_checklist(client, item.id)
-                for task, done in zip(requirement.tasks, completed):
+                for task, done in zip(requirement.tasks, completed, strict=False):
                     created = await self._create_check_item(client, checklist["id"], task_text(task))
                     if done:
                         await self._update_check_item_state(client, item.id, created["id"], "complete")
@@ -332,7 +342,10 @@ class TrelloProvider(PlanningProvider):
         return None
 
     async def _create_checklist(
-        self, client: httpx.AsyncClient, card_id: str, name: str = "Tasks",
+        self,
+        client: httpx.AsyncClient,
+        card_id: str,
+        name: str = "Tasks",
     ) -> dict[str, Any]:
         response = await client.post(
             f"/cards/{card_id}/checklists",
@@ -519,20 +532,14 @@ def _find_task(checklists: list[dict[str, Any]], task_ref: str) -> dict[str, Any
 
     logical = [task for task, task_id, _ in tasks if task_id == task_ref]
     exact_matches = logical or [
-        task
-        for task, _, title in tasks
-        if task.get("id") == task_ref or title.casefold() == task_ref.casefold()
+        task for task, _, title in tasks if task.get("id") == task_ref or title.casefold() == task_ref.casefold()
     ]
     if len(exact_matches) == 1:
         return exact_matches[0]
     if len(exact_matches) > 1:
         raise ValueError(f"Multiple tasks matched exactly: {task_ref}")
 
-    partial_matches = [
-        task
-        for task, _, title in tasks
-        if task_ref.casefold() in title.casefold()
-    ]
+    partial_matches = [task for task, _, title in tasks if task_ref.casefold() in title.casefold()]
     if len(partial_matches) == 1:
         return partial_matches[0]
     if len(partial_matches) > 1:

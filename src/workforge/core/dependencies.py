@@ -7,7 +7,6 @@ from pydantic import Field
 
 from workforge.models import CreatedItem, Requirement
 
-
 NonBlank = Annotated[str, Field(pattern=r"\S")]
 
 

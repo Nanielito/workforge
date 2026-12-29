@@ -5,7 +5,6 @@ from workforge.core.dependencies import validate_dependency_references
 from workforge.core.tasks import split_task_title
 from workforge.models import Priority, Requirement, WorkTask
 
-
 META_PREFIXES = {
     "source": "source",
     "priority": "priority",

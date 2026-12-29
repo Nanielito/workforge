@@ -3,7 +3,6 @@ from collections import Counter, defaultdict, deque
 
 from workforge.models import WorkTask
 
-
 _TAG = re.compile(r"\[id: ([A-Za-z0-9][A-Za-z0-9_-]*)\] (.+)")
 
 

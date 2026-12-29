@@ -6,7 +6,13 @@ import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
 from workforge.providers.base import DependencyError
-from workforge.providers.jira import JiraProvider, _adf_document, _find_adf_task, _sync_adf_tasks, _task_statuses_from_adf
+from workforge.providers.jira import (
+    JiraProvider,
+    _adf_document,
+    _find_adf_task,
+    _sync_adf_tasks,
+    _task_statuses_from_adf,
+)
 from workforge.providers.registry import build_provider
 
 
@@ -14,11 +20,19 @@ from workforge.providers.registry import build_provider
     ("link_type", "config", "post_status", "error"),
     [
         ({"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, {}, 201, None),
-        ({"name": "Depends", "inward": "enables", "outward": "requires"},
-         {"dependency_link_type": "Depends", "dependency_blocked_by": "requires"}, 201, None),
+        (
+            {"name": "Depends", "inward": "enables", "outward": "requires"},
+            {"dependency_link_type": "Depends", "dependency_blocked_by": "requires"},
+            201,
+            None,
+        ),
         ({"name": "Relates"}, {}, None, "link type was not found"),
-        ({"name": "Blocks", "inward": "is blocked by", "outward": "is blocked by"},
-         {}, None, "unique blocked-by label"),
+        (
+            {"name": "Blocks", "inward": "is blocked by", "outward": "is blocked by"},
+            {},
+            None,
+            "unique blocked-by label",
+        ),
         ({"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, {}, 403, "Link Issues"),
     ],
 )
@@ -167,14 +181,28 @@ def test_sync_adf_tasks_preserves_completion_and_unmanaged_content() -> None:
 
 
 def test_task_ids_survive_adf_reorder_with_duplicate_titles() -> None:
-    description = _adf_document(Requirement(title="Item", tasks=[
-        WorkTask(id="first", title="Original", done=True), WorkTask(id="second", title="Second"),
-    ]))
-    updated = _sync_adf_tasks(description, Requirement(title="Item", tasks=[
-        WorkTask(id="second", title="Renamed"), WorkTask(id="first", title="Renamed"),
-    ]))
+    description = _adf_document(
+        Requirement(
+            title="Item",
+            tasks=[
+                WorkTask(id="first", title="Original", done=True),
+                WorkTask(id="second", title="Second"),
+            ],
+        )
+    )
+    updated = _sync_adf_tasks(
+        description,
+        Requirement(
+            title="Item",
+            tasks=[
+                WorkTask(id="second", title="Renamed"),
+                WorkTask(id="first", title="Renamed"),
+            ],
+        ),
+    )
     assert [(task.id, task.title, task.done) for task in _task_statuses_from_adf(updated)] == [
-        ("second", "Renamed", False), ("first", "Renamed", True),
+        ("second", "Renamed", False),
+        ("first", "Renamed", True),
     ]
     assert _find_adf_task(updated, "first")["attrs"]["state"] == "DONE"
 
@@ -361,9 +389,7 @@ def test_complete_task_updates_only_selected_managed_task() -> None:
         transport=httpx.MockTransport(respond),
     )
 
-    status = asyncio.run(
-        provider.complete_task(CreatedItem(provider="jira", id="WF-12", title="Fallback"), "parser")
-    )
+    status = asyncio.run(provider.complete_task(CreatedItem(provider="jira", id="WF-12", title="Fallback"), "parser"))
 
     assert status.completed_tasks == 2
 
@@ -522,5 +548,8 @@ def test_discovery_jql_preserves_unfiltered_search_and_escapes_account_id() -> N
         {},
     )
 
-    assert provider._discovery_jql(None, None, None) == 'project = "W\\"F" AND statusCategory != "Done" ORDER BY created ASC'
+    assert (
+        provider._discovery_jql(None, None, None)
+        == 'project = "W\\"F" AND statusCategory != "Done" ORDER BY created ASC'
+    )
     assert 'assignee = "account\\"id"' in provider._discovery_jql(None, 'account"id', None)

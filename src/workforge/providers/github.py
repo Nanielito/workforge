@@ -12,14 +12,13 @@ from workforge.models import (
     PullRequestCheck,
     PullRequestContext,
     PullRequestDraft,
-    WorkflowRun,
     PullRequestSummary,
     Requirement,
     TaskStatus,
     TaskUpdateComparison,
+    WorkflowRun,
 )
 from workforge.providers.base import CreationError, DependencyError, ItemLookupError, PlanningProvider
-
 
 _CHECK_QUERY = """
 query($owner: String!, $repository: String!, $project: Int!) {
@@ -153,18 +152,34 @@ class GitHubProvider(PlanningProvider):
                 response.raise_for_status()
                 payload = response.json()
         except (httpx.HTTPError, ValueError) as error:
-            return ProviderCheck(provider=self.name, ok=False, message=f"GitHub request failed: {self._safe_message(error)}")
+            return ProviderCheck(
+                provider=self.name, ok=False, message=f"GitHub request failed: {self._safe_message(error)}"
+            )
 
         if errors := payload.get("errors"):
-            return ProviderCheck(provider=self.name, ok=False, message=self._safe_message(errors[0].get("message", "GitHub GraphQL error.")))
+            return ProviderCheck(
+                provider=self.name,
+                ok=False,
+                message=self._safe_message(errors[0].get("message", "GitHub GraphQL error.")),
+            )
 
         owner = payload.get("data", {}).get("user")
         if not owner:
-            return ProviderCheck(provider=self.name, ok=False, message=f"GitHub user not found or inaccessible: {self.owner}")
+            return ProviderCheck(
+                provider=self.name, ok=False, message=f"GitHub user not found or inaccessible: {self.owner}"
+            )
         if not owner.get("repository"):
-            return ProviderCheck(provider=self.name, ok=False, message=f"GitHub repository not found or inaccessible: {self.owner}/{self.repository}")
+            return ProviderCheck(
+                provider=self.name,
+                ok=False,
+                message=f"GitHub repository not found or inaccessible: {self.owner}/{self.repository}",
+            )
         if not owner.get("projectV2"):
-            return ProviderCheck(provider=self.name, ok=False, message=f"GitHub Project v2 not found or inaccessible: {self.project_number}")
+            return ProviderCheck(
+                provider=self.name,
+                ok=False,
+                message=f"GitHub Project v2 not found or inaccessible: {self.project_number}",
+            )
 
         return ProviderCheck(
             provider=self.name,
@@ -211,10 +226,7 @@ class GitHubProvider(PlanningProvider):
 
     async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
         self._require_configuration()
-        if any(
-            ref.provider != self.name or not re.fullmatch(r"[1-9][0-9]*", ref.id)
-            for ref in (item, prerequisite)
-        ):
+        if any(ref.provider != self.name or not re.fullmatch(r"[1-9][0-9]*", ref.id) for ref in (item, prerequisite)):
             raise DependencyError("GitHub dependencies require two GitHub issue numbers.")
 
         try:
@@ -353,7 +365,9 @@ class GitHubProvider(PlanningProvider):
             return self._item_status_from_issue(issue, CreatedItem(provider=self.name, id=item_id, title=""))
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
-            raise ItemLookupError(f"GitHub issue lookup failed (HTTP {status}). Check the issue number and token access.") from None
+            raise ItemLookupError(
+                f"GitHub issue lookup failed (HTTP {status}). Check the issue number and token access."
+            ) from None
         except httpx.RequestError:
             raise ItemLookupError("GitHub issue lookup failed. Check network access.") from None
         except (ValueError, TypeError, AttributeError):
@@ -369,8 +383,12 @@ class GitHubProvider(PlanningProvider):
             raise ItemLookupError("Invalid GitHub repository configuration. Check owner and repository.")
 
     async def workflow_runs(
-        self, *, branch: str | None = None, workflow: str | None = None,
-        sha: str | None = None, run_id: int | None = None,
+        self,
+        *,
+        branch: str | None = None,
+        workflow: str | None = None,
+        sha: str | None = None,
+        run_id: int | None = None,
     ) -> list[WorkflowRun]:
         self._require_repository_lookup_configuration()
         url = f"https://api.github.com/repos/{self.owner}/{self.repository}/actions"
@@ -403,11 +421,21 @@ class GitHubProvider(PlanningProvider):
             runs = [data] if run_id is not None else data["workflow_runs"]
             if not isinstance(runs, list):
                 raise ValueError
-            return [WorkflowRun.model_validate({
-                "id": run["id"], "workflow": run["name"], "branch": run["head_branch"],
-                "head_sha": run["head_sha"], "url": run["html_url"],
-                "status": run["status"], "conclusion": run["conclusion"],
-            }, strict=True) for run in runs]
+            return [
+                WorkflowRun.model_validate(
+                    {
+                        "id": run["id"],
+                        "workflow": run["name"],
+                        "branch": run["head_branch"],
+                        "head_sha": run["head_sha"],
+                        "url": run["html_url"],
+                        "status": run["status"],
+                        "conclusion": run["conclusion"],
+                    },
+                    strict=True,
+                )
+                for run in runs
+            ]
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
             raise ItemLookupError(
@@ -436,31 +464,50 @@ class GitHubProvider(PlanningProvider):
                     data = response.json()
                     if not isinstance(data, list):
                         raise ValueError("Invalid pull request list")
-                    pulls.extend(PullRequestSummary.model_validate({
-                        "number": pull["number"], "url": pull["html_url"],
-                        "head_ref": pull["head"]["ref"], "base_ref": pull["base"]["ref"],
-                        "draft": pull.get("draft", False),
-                    }, strict=True) for pull in data)
+                    pulls.extend(
+                        PullRequestSummary.model_validate(
+                            {
+                                "number": pull["number"],
+                                "url": pull["html_url"],
+                                "head_ref": pull["head"]["ref"],
+                                "base_ref": pull["base"]["ref"],
+                                "draft": pull.get("draft", False),
+                            },
+                            strict=True,
+                        )
+                        for pull in data
+                    )
                     if "next" not in response.links:
                         return pulls
                     page += 1
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
-            raise ItemLookupError(f"GitHub pull request lookup failed (HTTP {status}). Check repository and token access.") from None
+            raise ItemLookupError(
+                f"GitHub pull request lookup failed (HTTP {status}). Check repository and token access."
+            ) from None
         except httpx.RequestError:
             raise ItemLookupError("GitHub pull request lookup failed. Check network access.") from None
         except (ValueError, KeyError, TypeError):
             raise ItemLookupError("GitHub returned invalid pull request data.") from None
 
     async def create_pull_request(
-        self, head: str, base: str, title: str, body: str, *, draft: bool = False, execute: bool = False,
+        self,
+        head: str,
+        base: str,
+        title: str,
+        body: str,
+        *,
+        draft: bool = False,
+        execute: bool = False,
     ) -> PullRequestDraft | PullRequestSummary:
         if not all(value.strip() for value in (head, base, title)):
             raise ItemLookupError("Provide non-empty head and base branches and a pull request title.")
         self._require_repository_lookup_configuration()
         repository = f"{self.owner}/{self.repository}"
         if not execute:
-            return PullRequestDraft(repository=repository, head_ref=head, base_ref=base, title=title, body=body, draft=draft)
+            return PullRequestDraft(
+                repository=repository, head_ref=head, base_ref=base, title=title, body=body, draft=draft
+            )
 
         def resolve_existing(pull: PullRequestSummary) -> PullRequestSummary:
             if draft and not pull.draft:
@@ -482,10 +529,15 @@ class GitHubProvider(PlanningProvider):
                 )
                 response.raise_for_status()
                 pull = response.json()
-                return PullRequestSummary.model_validate({
-                    "number": pull["number"], "url": pull["html_url"],
-                    "head_ref": pull["head"]["ref"], "base_ref": pull["base"]["ref"],
-                }, strict=True)
+                return PullRequestSummary.model_validate(
+                    {
+                        "number": pull["number"],
+                        "url": pull["html_url"],
+                        "head_ref": pull["head"]["ref"],
+                        "base_ref": pull["base"]["ref"],
+                    },
+                    strict=True,
+                )
         except httpx.HTTPStatusError as error:
             if error.response.status_code == 422:
                 # GitHub can reject creation if another run opened the PR after our lookup.
@@ -513,11 +565,19 @@ class GitHubProvider(PlanningProvider):
                 response = await client.get(f"{repo_url}/pulls/{number}", headers=headers)
                 response.raise_for_status()
                 pull = response.json()
-                context = PullRequestContext.model_validate({
-                    "number": pull["number"], "url": pull["html_url"], "state": pull["state"],
-                    "draft": pull["draft"], "merged": pull["merged"], "base_ref": pull["base"]["ref"],
-                    "head_ref": pull["head"]["ref"], "head_sha": pull["head"]["sha"],
-                }, strict=True)
+                context = PullRequestContext.model_validate(
+                    {
+                        "number": pull["number"],
+                        "url": pull["html_url"],
+                        "state": pull["state"],
+                        "draft": pull["draft"],
+                        "merged": pull["merged"],
+                        "base_ref": pull["base"]["ref"],
+                        "head_ref": pull["head"]["ref"],
+                        "head_sha": pull["head"]["sha"],
+                    },
+                    strict=True,
+                )
                 if str(context.number) != number or not re.fullmatch(r"[0-9a-f]{40}", context.head_sha):
                     raise ValueError("Invalid pull request identity")
 
@@ -536,7 +596,9 @@ class GitHubProvider(PlanningProvider):
                     page += 1
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
-            raise ItemLookupError(f"GitHub {step} lookup failed (HTTP {status}). Check repository and token access.") from None
+            raise ItemLookupError(
+                f"GitHub {step} lookup failed (HTTP {status}). Check repository and token access."
+            ) from None
         except httpx.RequestError:
             raise ItemLookupError(f"GitHub {step} lookup failed. Check network access.") from None
         except (ValueError, KeyError, TypeError):
@@ -553,7 +615,9 @@ class GitHubProvider(PlanningProvider):
                 issue = await self._get_issue(client, item.id)
         except httpx.HTTPStatusError as error:
             code = error.response.status_code
-            raise ItemLookupError(f"GitHub issue #{item.id} lookup failed (HTTP {code}). Check issue and token access.") from None
+            raise ItemLookupError(
+                f"GitHub issue #{item.id} lookup failed (HTTP {code}). Check issue and token access."
+            ) from None
         except httpx.RequestError:
             raise ItemLookupError(f"GitHub issue #{item.id} lookup failed. Check network access.") from None
         except ValueError:
@@ -605,7 +669,12 @@ class GitHubProvider(PlanningProvider):
         return self._item_status_from_issue(issue, item)
 
     async def close_item(
-        self, item_id: str, reason: str, *, comment: str | None = None, execute: bool = False,
+        self,
+        item_id: str,
+        reason: str,
+        *,
+        comment: str | None = None,
+        execute: bool = False,
     ) -> ItemClosure:
         if reason not in ("completed", "not_planned"):
             raise ItemLookupError("Use completed or not_planned as the closure reason.")
@@ -613,18 +682,24 @@ class GitHubProvider(PlanningProvider):
             raise ItemLookupError("Comment text cannot be empty.")
         item = await self.get_item_status_by_id(item_id)
         if item.closed or not execute:
-            return ItemClosure(item=item, action="already_closed" if item.closed else "preview",
-                               reason=reason, comment=comment)
+            return ItemClosure(
+                item=item, action="already_closed" if item.closed else "preview", reason=reason, comment=comment
+            )
 
         url = f"https://api.github.com/repos/{self.owner}/{self.repository}/issues/{item_id}"
         async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
             try:
-                response = await client.patch(url, headers=self._rest_headers(),
-                                              json={"state": "closed", "state_reason": reason})
+                response = await client.patch(
+                    url, headers=self._rest_headers(), json={"state": "closed", "state_reason": reason}
+                )
                 response.raise_for_status()
                 issue = response.json()
-                if (not isinstance(issue, dict) or str(issue.get("number")) != item_id
-                        or issue.get("state") != "closed" or issue.get("state_reason") != reason):
+                if (
+                    not isinstance(issue, dict)
+                    or str(issue.get("number")) != item_id
+                    or issue.get("state") != "closed"
+                    or issue.get("state_reason") != reason
+                ):
                     raise ValueError
             except (httpx.HTTPError, ValueError):
                 raise ItemLookupError(
@@ -638,8 +713,9 @@ class GitHubProvider(PlanningProvider):
                     raise ItemLookupError(
                         "Issue closed. Could not confirm comment delivery. Check the issue before commenting again."
                     ) from None
-        return ItemClosure(item=item.model_copy(update={"closed": True}), action="closed",
-                           reason=reason, comment=comment)
+        return ItemClosure(
+            item=item.model_copy(update={"closed": True}), action="closed", reason=reason, comment=comment
+        )
 
     async def comment_item(self, item: CreatedItem, text: str) -> ItemStatus:
         self._require_configuration()
@@ -814,7 +890,11 @@ class GitHubProvider(PlanningProvider):
         values = self.status.get("values", {})
         option_name = values.get(status_ref, status_ref) if isinstance(values, dict) else status_ref
         option = next(
-            (option for option in field.get("options", []) if option.get("name", "").casefold() == option_name.casefold()),
+            (
+                option
+                for option in field.get("options", [])
+                if option.get("name", "").casefold() == option_name.casefold()
+            ),
             None,
         )
         if not option:
@@ -917,13 +997,14 @@ def _complete_task_in_issue_body(body: str, task_ref: str) -> str:
     tasks = _task_entries(body)
     logical = [task for task in tasks if split_task_title(task[1])[0] == task_ref]
     exact_matches = logical or [
-        task for task in tasks
-        if task[0] == task_ref or split_task_title(task[1])[1].casefold() == task_ref.casefold()
+        task for task in tasks if task[0] == task_ref or split_task_title(task[1])[1].casefold() == task_ref.casefold()
     ]
     if len(exact_matches) > 1:
         raise ValueError(f"Multiple tasks matched exactly: {task_ref}")
 
-    matches = exact_matches or [task for task in tasks if task_ref.casefold() in split_task_title(task[1])[1].casefold()]
+    matches = exact_matches or [
+        task for task in tasks if task_ref.casefold() in split_task_title(task[1])[1].casefold()
+    ]
     if len(matches) > 1:
         raise ValueError(f"Multiple tasks matched '{task_ref}': {', '.join(task[1] for task in matches)}")
     if not matches:
@@ -946,7 +1027,7 @@ def _sync_tasks_in_issue_body(body: str, requirement: Requirement) -> str:
     completed = task_completion(requirement.tasks, [(text, done) for _, text, done, _ in _task_entries(body)])
     task_lines = [
         f"- [{'x' if done else ' '}] {task_text(task)}"
-        for task, done in zip(requirement.tasks, completed)
+        for task, done in zip(requirement.tasks, completed, strict=False)
     ]
     section = ["## Tasks", "", *task_lines, *([""] if end < len(lines) else [])] if task_lines else []
 

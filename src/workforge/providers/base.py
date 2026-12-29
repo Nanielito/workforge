@@ -1,6 +1,17 @@
 from abc import ABC, abstractmethod
 
-from workforge.models import CreatedItem, ItemClosure, ItemStatus, ProviderCheck, PullRequestContext, PullRequestDraft, PullRequestSummary, Requirement, WorkflowRun, TaskUpdateComparison
+from workforge.models import (
+    CreatedItem,
+    ItemClosure,
+    ItemStatus,
+    ProviderCheck,
+    PullRequestContext,
+    PullRequestDraft,
+    PullRequestSummary,
+    Requirement,
+    TaskUpdateComparison,
+    WorkflowRun,
+)
 
 
 class CreationError(RuntimeError):
@@ -51,7 +62,12 @@ class PlanningProvider(ABC):
         raise ItemLookupError(f"{self.name} requires a saved source for item context.")
 
     async def close_item(
-        self, item_id: str, reason: str, *, comment: str | None = None, execute: bool = False,
+        self,
+        item_id: str,
+        reason: str,
+        *,
+        comment: str | None = None,
+        execute: bool = False,
     ) -> ItemClosure:
         raise ItemLookupError(f"{self.name} does not support item closure.")
 
@@ -59,8 +75,12 @@ class PlanningProvider(ABC):
         raise ItemLookupError(f"{self.name} does not support pull request context.")
 
     async def workflow_runs(
-        self, *, branch: str | None = None, workflow: str | None = None,
-        sha: str | None = None, run_id: int | None = None,
+        self,
+        *,
+        branch: str | None = None,
+        workflow: str | None = None,
+        sha: str | None = None,
+        run_id: int | None = None,
     ) -> list[WorkflowRun]:
         raise ItemLookupError(f"{self.name} does not support workflow runs.")
 
@@ -68,7 +88,14 @@ class PlanningProvider(ABC):
         raise ItemLookupError(f"{self.name} does not support pull request discovery.")
 
     async def create_pull_request(
-        self, head: str, base: str, title: str, body: str, *, draft: bool = False, execute: bool = False,
+        self,
+        head: str,
+        base: str,
+        title: str,
+        body: str,
+        *,
+        draft: bool = False,
+        execute: bool = False,
     ) -> PullRequestDraft | PullRequestSummary:
         raise ItemLookupError(f"{self.name} does not support pull request creation.")
 

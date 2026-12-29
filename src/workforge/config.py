@@ -90,7 +90,9 @@ def load_workspace_config(workspace_path: Path) -> WorkspaceConfig:
 def load_workspace(workspace_path: Path) -> WorkspaceRuntime:
     config = load_workspace_config(workspace_path)
     env_path = workspace_path / ".env"
-    env = {key: value for key, value in dotenv_values(env_path).items() if value is not None} if env_path.exists() else {}
+    env = (
+        {key: value for key, value in dotenv_values(env_path).items() if value is not None} if env_path.exists() else {}
+    )
     return WorkspaceRuntime(
         path=workspace_path,
         config=config,
