@@ -26,15 +26,21 @@ def test_item_context_reads_one_github_issue_without_saved_items(github_workspac
     def respond(request: httpx.Request) -> httpx.Response:
         calls.append((request.method, str(request.url)))
         assert request.headers["Authorization"] == "Bearer workspace-example-token"
-        return httpx.Response(200, json={
-            "number": 61, "title": "Resume dependencies", "state": "open",
-            "html_url": "https://github.com/owner/sample/issues/61",
-            "body": "## Tasks\n\n- [x] Validate mapping\n- [ ] Recover links\n",
-        })
+        return httpx.Response(
+            200,
+            json={
+                "number": 61,
+                "title": "Resume dependencies",
+                "state": "open",
+                "html_url": "https://github.com/owner/sample/issues/61",
+                "body": "## Tasks\n\n- [x] Validate mapping\n- [ ] Recover links\n",
+            },
+        )
 
-    monkeypatch.setattr("workforge.cli.build_provider", lambda name, settings, env: GitHubProvider(
-        settings, env, transport=httpx.MockTransport(respond)
-    ))
+    monkeypatch.setattr(
+        "workforge.cli.build_provider",
+        lambda name, settings, env: GitHubProvider(settings, env, transport=httpx.MockTransport(respond)),
+    )
     result = CliRunner().invoke(app, ["item-context", "-w", str(github_workspace), "--item", "61", "--save"])
 
     assert result.exit_code == 0, result.output
@@ -65,9 +71,10 @@ def test_direct_item_context_rejects_invalid_targets_and_redacts_provider_errors
         assert status_code is not None, "Invalid issue numbers should not send a request"
         return httpx.Response(status_code, json=payload)
 
-    monkeypatch.setattr("workforge.cli.build_provider", lambda name, settings, env: GitHubProvider(
-        settings, env, transport=httpx.MockTransport(respond)
-    ))
+    monkeypatch.setattr(
+        "workforge.cli.build_provider",
+        lambda name, settings, env: GitHubProvider(settings, env, transport=httpx.MockTransport(respond)),
+    )
     result = CliRunner().invoke(app, ["item-context", "-w", str(github_workspace), "--item", issue_number])
 
     assert result.exit_code == 2, result.output
@@ -88,9 +95,13 @@ def test_direct_item_context_requires_a_saved_source_for_other_providers(github_
 def close_issue(github_workspace, monkeypatch):
     def invoke(*args, state="open", fail=None):
         calls = []
-        issue = {"number": 61, "title": "Verify release", "state": state,
-                 "html_url": "https://github.com/owner/sample/issues/61",
-                 "body": "## Tasks\n- [x] Build\n- [ ] Publish"}
+        issue = {
+            "number": 61,
+            "title": "Verify release",
+            "state": state,
+            "html_url": "https://github.com/owner/sample/issues/61",
+            "body": "## Tasks\n- [x] Build\n- [ ] Publish",
+        }
 
         def respond(request):
             method = request.method
@@ -104,9 +115,10 @@ def close_issue(github_workspace, monkeypatch):
                 return httpx.Response(200, json=issue | data)
             return httpx.Response(200, json=issue)
 
-        monkeypatch.setattr("workforge.cli.build_provider", lambda name, settings, env: GitHubProvider(
-            settings, env, transport=httpx.MockTransport(respond)
-        ))
+        monkeypatch.setattr(
+            "workforge.cli.build_provider",
+            lambda name, settings, env: GitHubProvider(settings, env, transport=httpx.MockTransport(respond)),
+        )
         result = CliRunner().invoke(app, ["close-item", "-w", str(github_workspace), "--item", "61", *args])
         return result, calls
 
@@ -122,8 +134,21 @@ def test_close_requires_reason_and_nonblank_comment(close_issue, args):
 
 @pytest.mark.parametrize("provider", ["trello", "jira"])
 def test_close_unsupported_provider(github_workspace, provider):
-    result = CliRunner().invoke(app, ["close-item", "-w", str(github_workspace), "-p", provider,
-                                      "--item", "61", "--reason", "completed", "--execute"])
+    result = CliRunner().invoke(
+        app,
+        [
+            "close-item",
+            "-w",
+            str(github_workspace),
+            "-p",
+            provider,
+            "--item",
+            "61",
+            "--reason",
+            "completed",
+            "--execute",
+        ],
+    )
     assert result.exit_code == 2
     assert "does not support item closure" in result.stderr
 
@@ -160,9 +185,14 @@ def test_close_already_closed(close_issue):
     assert calls == [("GET", None)]
 
 
-@pytest.mark.parametrize("method,message", [
-    ("GET", "HTTP 403"), ("PATCH", "Issues write access"), ("POST", "Issue closed"),
-])
+@pytest.mark.parametrize(
+    "method,message",
+    [
+        ("GET", "HTTP 403"),
+        ("PATCH", "Issues write access"),
+        ("POST", "Issue closed"),
+    ],
+)
 def test_close_safe_errors(close_issue, method, message):
     result, calls = close_issue("--reason", "completed", "--comment", "Verified", "--execute", fail=method)
     assert result.exit_code == 2

@@ -2,7 +2,6 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, strict=True)]
 
 SETUP_CREDENTIALS = {
@@ -56,4 +55,6 @@ def parse_setup_settings(provider: str, settings: str) -> dict[str, Any]:
     try:
         return schema.model_validate_json(settings).model_dump()
     except ValidationError:
-        raise ValueError("Invalid provider settings. Check the setup settings documented for the selected provider.") from None
+        raise ValueError(
+            "Invalid provider settings. Check the setup settings documented for the selected provider."
+        ) from None

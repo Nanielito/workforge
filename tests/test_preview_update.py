@@ -31,10 +31,15 @@ def test_preview_update_is_read_only_and_returns_json(tmp_path, monkeypatch, mod
         assert request.url.path == "/repos/example/studio/issues/63"
         if mode == "forbidden":
             return httpx.Response(403, json={"message": "Private response fixture-value"})
-        return httpx.Response(200, json={
-            "number": 63, "title": "Example", "state": "closed",
-            "body": "## Tasks\n\n- [x] [id: initial] Revisión",
-        })
+        return httpx.Response(
+            200,
+            json={
+                "number": 63,
+                "title": "Example",
+                "state": "closed",
+                "body": "## Tasks\n\n- [x] [id: initial] Revisión",
+            },
+        )
 
     monkeypatch.setattr(
         "workforge.cli.build_provider",
@@ -53,7 +58,7 @@ def test_preview_update_is_read_only_and_returns_json(tmp_path, monkeypatch, mod
         return
 
     assert result.exit_code == 0, result.output
-    comparison, = payload["items"]
+    (comparison,) = payload["items"]
     assert comparison["repository"] == "example/studio"
     assert comparison["project_number"] == 5
     assert comparison["current"]["id"] == "63"

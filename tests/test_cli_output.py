@@ -58,11 +58,13 @@ def test_trello_dependency_preview_keeps_json_provider_neutral(tmp_path: Path) -
     ("provider", "settings", "destination"),
     [
         (
-            "github", {"owner": "example", "repository": "demo", "project_number": 2},
+            "github",
+            {"owner": "example", "repository": "demo", "project_number": 2},
             "GitHub repository example/demo, Project v2 #2",
         ),
         (
-            "jira", {"site_url": "https://user:site-secret@example.atlassian.net:8443", "project_key": "DEMO"},
+            "jira",
+            {"site_url": "https://user:site-secret@example.atlassian.net:8443", "project_key": "DEMO"},
             "Jira project DEMO on example.atlassian.net:8443",
         ),
         ("trello", {"list_id": "demo-list"}, "Trello list demo-list"),
@@ -156,7 +158,9 @@ def test_create_links_dependencies_after_creating_items(tmp_path, monkeypatch, l
     ("failure_position", "save_mode"),
     [(1, "save"), (2, "no-save"), (2, "save"), (2, "existing"), (2, "no-hard-links"), (2, "unwritable")],
 )
-def test_create_reports_partial_batch_and_saves_recoverable_items(tmp_path, monkeypatch, failure_position, save_mode) -> None:
+def test_create_reports_partial_batch_and_saves_recoverable_items(
+    tmp_path, monkeypatch, failure_position, save_mode
+) -> None:
     (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: jira\n")
     source = tmp_path / "release.plan.md"
     source.write_text("## Frontend\nID: web\nDepends_on: api\n## API\nID: api\n## Legacy\n")
@@ -169,6 +173,7 @@ def test_create_reports_partial_batch_and_saves_recoverable_items(tmp_path, monk
     if save_mode == "unwritable":
         output.write_text("This file prevents saving output.")
     if save_mode == "no-hard-links":
+
         def reject_hard_link(*args):
             raise OSError(errno.EOPNOTSUPP, "Hard links unavailable")
 
@@ -209,14 +214,16 @@ def test_create_reports_partial_batch_and_saves_recoverable_items(tmp_path, monk
         return
 
     created = json.loads(result.stdout)
-    assert created == [{
-        "provider": "jira",
-        "id": "WF-12",
-        "url": "https://example.atlassian.net/browse/WF-12",
-        "title": "Frontend",
-        "requirement_id": "web",
-        "depends_on": ["api"],
-    }]
+    assert created == [
+        {
+            "provider": "jira",
+            "id": "WF-12",
+            "url": "https://example.atlassian.net/browse/WF-12",
+            "title": "Frontend",
+            "requirement_id": "web",
+            "depends_on": ["api"],
+        }
+    ]
     if save_mode == "no-save":
         assert not output.exists()
         return
@@ -266,7 +273,10 @@ def test_create_saves_github_issue_when_adding_it_to_project_fails(tmp_path, mon
 
     assert paths == ["/graphql", "/repos/owner/workforge/issues", "/graphql"]
     assert result.exit_code == 1, result.output
-    assert f"Creating item 1 of 2 failed. Issue created at {url}, but adding it to GitHub Project v2 failed." in result.stderr
+    assert (
+        f"Creating item 1 of 2 failed. Issue created at {url}, but adding it to GitHub Project v2 failed."
+        in result.stderr
+    )
     assert "synthetic-project-token" not in result.output
     created = [{"provider": "github", "id": "12", "url": url, "title": "First issue", "requirement_id": "first"}]
     assert json.loads(result.stdout) == created
@@ -303,8 +313,7 @@ def test_create_saves_trello_card_when_writing_its_tasks_fails(tmp_path, monkeyp
             return httpx.Response(
                 403,
                 text=(
-                    'Authorization: OAuth oauth_consumer_key="synthetic-card-key", '
-                    'oauth_token="synthetic-card-token"'
+                    'Authorization: OAuth oauth_consumer_key="synthetic-card-key", oauth_token="synthetic-card-token"'
                 ),
             )
         assert path == "/1/cards/card-12/checklists"
@@ -333,7 +342,7 @@ def test_create_saves_trello_card_when_writing_its_tasks_fails(tmp_path, monkeyp
     assert f"Creating item 1 of 2 failed. {expected_detail}" in result.stderr
     assert "synthetic-card-key" not in result.output
     assert "synthetic-card-token" not in result.output
-    assert 'Authorization: OAuth' not in result.output
+    assert "Authorization: OAuth" not in result.output
     if failure_path == "/1/cards":
         assert not result.stdout
         assert not (tmp_path / "output").exists()

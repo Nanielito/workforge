@@ -8,7 +8,6 @@ from typer.testing import CliRunner
 from workforge.cli import app
 from workforge.providers.github import GitHubProvider
 
-
 FRONTEND = {"provider": "github", "id": "11", "title": "Frontend", "depends_on": ["api"]}
 API = {"provider": "github", "id": "12", "title": "API", "requirement_id": "api"}
 COMMAND = ["resume-dependencies", "requirements.md"]
@@ -79,9 +78,9 @@ def test_dependency_preview_uses_workspace_default_and_accepts_legacy_output(sav
 def test_dependency_recovery_retries_partial_failure_without_recreating_items(
     saved_items: Path, tmp_path: Path, monkeypatch
 ) -> None:
-    original = json.dumps([
-        FRONTEND, API, FRONTEND | {"id": "13", "title": "Mobile"}, FRONTEND | {"id": "14", "title": "Docs"}
-    ])
+    original = json.dumps(
+        [FRONTEND, API, FRONTEND | {"id": "13", "title": "Mobile"}, FRONTEND | {"id": "14", "title": "Docs"}]
+    )
     saved_items.write_text(original)
     (tmp_path / "workforge.yaml").write_text(
         "name: recovery\ndefault_provider: github\nproviders:\n  github:\n    owner: owner\n"
@@ -120,7 +119,9 @@ def test_dependency_recovery_retries_partial_failure_without_recreating_items(
     assert first.exit_code == 1, first.output
     results = json.loads(first.stdout)
     assert [(row["item_id"], row["status"]) for row in results] == [
-        ("11", "reconciled"), ("13", "failed"), ("14", "reconciled")
+        ("11", "reconciled"),
+        ("13", "failed"),
+        ("14", "reconciled"),
     ]
     assert results[1]["prerequisite_id"] == "12"
     assert "HTTP 503" in results[1]["error"] and "example-token" not in first.output

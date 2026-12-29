@@ -6,8 +6,8 @@ from workforge.cli import (
     _env_example_template,
     _init_workspace,
     _project_workspace_gitignore_block,
-    _workspace_readme_template,
     _workspace_config_template,
+    _workspace_readme_template,
 )
 
 
@@ -126,4 +126,6 @@ def test_workspace_config_template_for_github() -> None:
 
 def test_project_workspace_gitignore_block() -> None:
     assert _project_workspace_gitignore_block(Path(".workforge")) == ".workforge/.env\n.workforge/output/\n"
-    assert _project_workspace_gitignore_block(Path("/tmp/project/.workforge")) == ".workforge/.env\n.workforge/output/\n"
+    assert (
+        _project_workspace_gitignore_block(Path("/tmp/project/.workforge")) == ".workforge/.env\n.workforge/output/\n"
+    )

@@ -10,7 +10,6 @@ from workforge.cli import app
 from workforge.config import load_workspace
 from workforge.providers.registry import build_provider
 
-
 STATES = {"todo": "Todo", "doing": "In Progress", "done": "Done"}
 SETTINGS = {
     "github": {
@@ -146,20 +145,37 @@ def test_setup_retries_interrupted_scaffold_write_without_leaving_a_partial_file
 
 
 @pytest.mark.parametrize("provider", SETTINGS)
-def test_setup_retries_failed_access_then_previews_without_provider_writes(tmp_path: Path, provider: str, monkeypatch) -> None:
+def test_setup_retries_failed_access_then_previews_without_provider_writes(
+    tmp_path: Path, provider: str, monkeypatch
+) -> None:
     runner = CliRunner()
     workspace = tmp_path / ".workforge"
-    assert runner.invoke(app, ["setup", str(workspace), "-p", provider, "--settings", json.dumps(SETTINGS[provider])]).exit_code == 0
+    assert (
+        runner.invoke(
+            app, ["setup", str(workspace), "-p", provider, "--settings", json.dumps(SETTINGS[provider])]
+        ).exit_code
+        == 0
+    )
     credentials, responses = {
         "github": (
             "GITHUB_TOKEN=example-token\n",
-            {("POST", "/graphql"): {"data": {"user": {
-                "repository": {"nameWithOwner": "octocat/example"}, "projectV2": {"title": "Example"},
-            }}}},
+            {
+                ("POST", "/graphql"): {
+                    "data": {
+                        "user": {
+                            "repository": {"nameWithOwner": "octocat/example"},
+                            "projectV2": {"title": "Example"},
+                        }
+                    }
+                }
+            },
         ),
         "jira": (
             "JIRA_EMAIL=user@example.test\nJIRA_API_TOKEN=example-token\n",
-            {("GET", "/rest/api/3/myself"): {"displayName": "Example"}, ("GET", "/rest/api/3/project/WF"): {"key": "WF"}},
+            {
+                ("GET", "/rest/api/3/myself"): {"displayName": "Example"},
+                ("GET", "/rest/api/3/project/WF"): {"key": "WF"},
+            },
         ),
         "trello": (
             "TRELLO_API_KEY=example-key\nTRELLO_API_TOKEN=example-token\n",

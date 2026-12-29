@@ -78,7 +78,9 @@ def test_create_write_failures_keep_response_credentials_out_of_errors_and_logs(
         return httpx.Response(201, json={"id": "tasks-1"})
 
     provider = TrelloProvider(
-        {"list_id": "list-1"}, credentials, transport=httpx.MockTransport(respond),
+        {"list_id": "list-1"},
+        credentials,
+        transport=httpx.MockTransport(respond),
     )
     requirement = Requirement(title="Example", tasks=[WorkTask(title="Write tests")])
     with caplog.at_level("INFO", logger="httpx"):
@@ -305,7 +307,9 @@ def test_update_requirement_tasks_replaces_managed_checklist_and_preserves_compl
             return httpx.Response(200, json={"id": "card-1", "name": "Item", "closed": False})
         if request.method == "GET" and request.url.path == "/1/cards/card-1/checklists":
             if created:
-                return httpx.Response(200, json=[checklists[1], {"id": "tasks-new", "name": "Tasks", "checkItems": created}])
+                return httpx.Response(
+                    200, json=[checklists[1], {"id": "tasks-new", "name": "Tasks", "checkItems": created}]
+                )
             return httpx.Response(200, json=checklists)
         if request.method == "DELETE":
             assert request.url.path == "/1/checklists/tasks-old"
@@ -330,16 +334,21 @@ def test_update_requirement_tasks_replaces_managed_checklist_and_preserves_compl
     status = asyncio.run(
         provider.update_requirement_tasks(
             CreatedItem(provider="trello", id="card-1", title="Item"),
-            Requirement(title="Item", tasks=(
-                [WorkTask(id="other", title="Renamed"), WorkTask(id="keep", title="Renamed")]
-                if stable else [WorkTask(title="Existing"), WorkTask(title="Added")]
-            )),
+            Requirement(
+                title="Item",
+                tasks=(
+                    [WorkTask(id="other", title="Renamed"), WorkTask(id="keep", title="Renamed")]
+                    if stable
+                    else [WorkTask(title="Existing"), WorkTask(title="Added")]
+                ),
+            ),
         )
     )
 
     if stable:
         assert [(task.id, task.title, task.done) for task in status.tasks] == [
-            ("other", "Renamed", False), ("keep", "Renamed", True),
+            ("other", "Renamed", False),
+            ("keep", "Renamed", True),
         ]
         checklists = [{"name": "Tasks", "checkItems": created}]
         assert _find_task(checklists, "keep")["id"] == "new-1"

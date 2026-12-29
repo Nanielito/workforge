@@ -7,7 +7,6 @@ from workforge.providers.github import GitHubProvider
 from workforge.providers.jira import JiraProvider
 from workforge.providers.trello import TrelloProvider
 
-
 _PROVIDERS = {"trello": TrelloProvider, "github": GitHubProvider, "jira": JiraProvider}
 
 

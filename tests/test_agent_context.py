@@ -10,10 +10,10 @@ from workforge.cli import (
     _find_created_item,
     _find_created_item_by_title,
     _find_item_status,
+    _item_context_path,
     _load_created_items,
     _load_documentation_impacts,
     _load_technical_references,
-    _item_context_path,
     _slugify,
     app,
 )
@@ -28,14 +28,12 @@ def test_context_commands_reload_impacts_and_skip_ambiguous_references(
     (tmp_path / "workforge.yaml").write_text("name: test\n")
     source = tmp_path / "requirements.md"
     source.write_text(
-        "## Ambiguous\nTechnical reference: docs/ambiguous.md\n"
-        "## AMBIGUOUS\n## Legacy\n- Existing task\n"
+        "## Ambiguous\nTechnical reference: docs/ambiguous.md\n## AMBIGUOUS\n## Legacy\n- Existing task\n"
     )
     output = tmp_path / "output" / source.stem
     output.mkdir(parents=True)
     (output / "items.json").write_text(
-        '[{"provider":"trello","id":"1","title":"Ambiguous"},'
-        '{"provider":"trello","id":"2","title":"Legacy"}]'
+        '[{"provider":"trello","id":"1","title":"Ambiguous"},{"provider":"trello","id":"2","title":"Legacy"}]'
     )
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -62,11 +60,21 @@ def test_context_commands_reload_impacts_and_skip_ambiguous_references(
     options = [str(source), "--workspace", str(tmp_path)]
     runner = CliRunner()
     monkeypatch.setattr("workforge.cli.build_provider", unexpected_provider)
-    result = runner.invoke(app, [
-        "record-documentation-impact", *options, "--item", "1",
-        "--document", "docs/review.md", "--reason", "Check the contract",
-        "--provenance", "test review",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "record-documentation-impact",
+            *options,
+            "--item",
+            "1",
+            "--document",
+            "docs/review.md",
+            "--reason",
+            "Check the contract",
+            "--provenance",
+            "test review",
+        ],
+    )
     assert result.exit_code == 0, result.exception
 
     monkeypatch.setattr("workforge.cli.build_provider", build_provider)
@@ -91,9 +99,20 @@ def test_record_documentation_impact_is_local_and_scoped(tmp_path: Path) -> None
     output.mkdir(parents=True)
     (output / "items.json").write_text('[{"provider":"trello","id":"1","title":"Item"}]')
     command = [
-        "record-documentation-impact", str(source), "--workspace", str(tmp_path),
-        "--item", "1", "--document", "docs/adr.md", "--reason", "Contract changed",
-        "--provenance", "review agent", "--evidence", "src/models.py",
+        "record-documentation-impact",
+        str(source),
+        "--workspace",
+        str(tmp_path),
+        "--item",
+        "1",
+        "--document",
+        "docs/adr.md",
+        "--reason",
+        "Contract changed",
+        "--provenance",
+        "review agent",
+        "--evidence",
+        "src/models.py",
     ]
     runner = CliRunner()
     for _ in range(2):

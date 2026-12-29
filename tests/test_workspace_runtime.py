@@ -16,9 +16,7 @@ providers:
     resource_id: resource-123
 """
     )
-    (workspace / ".env").write_text(
-        "WORKFORGE_TEST_TOKEN=workspace-token\nWORKFORGE_TEST_SECRET=workspace-secret\n"
-    )
+    (workspace / ".env").write_text("WORKFORGE_TEST_TOKEN=workspace-token\nWORKFORGE_TEST_SECRET=workspace-secret\n")
 
     variable_name = "WORKFORGE_TEST_TOKEN"
     previous_value = os.environ.get(variable_name)

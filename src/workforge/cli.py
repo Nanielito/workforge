@@ -14,7 +14,13 @@ from typing import Any
 import typer
 import yaml
 
-from workforge.config import WorkspaceRuntime, load_workspace, load_workspace_config, save_setup_config, write_local_file
+from workforge.config import (
+    WorkspaceRuntime,
+    load_workspace,
+    load_workspace_config,
+    save_setup_config,
+    write_local_file,
+)
 from workforge.core.dependencies import SavedDependencyItem, load_dependency_pairs
 from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
@@ -108,7 +114,9 @@ def _prompt_credential(key: str) -> str:
 def preview(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
-    save: bool = typer.Option(False, "--save", help="Save preview output under workspace output/<input-name>/preview.json."),
+    save: bool = typer.Option(
+        False, "--save", help="Save preview output under workspace output/<input-name>/preview.json."
+    ),
 ) -> None:
     runtime = load_workspace(workspace)
     requirements = _parse_requirements(input_file, runtime)
@@ -155,7 +163,9 @@ def create(
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     provider: str | None = typer.Option(None, "--provider", "-p"),
     dry_run: bool = typer.Option(False, "--dry-run"),
-    execute: bool = typer.Option(False, "--execute", help="Create external provider items even when workspace dry_run is true."),
+    execute: bool = typer.Option(
+        False, "--execute", help="Create external provider items even when workspace dry_run is true."
+    ),
     save: bool = typer.Option(False, "--save", help="Save output under workspace output/<input-name>/."),
     summary: bool = typer.Option(False, "--summary", help="Show a publication summary with --dry-run."),
 ) -> None:
@@ -170,7 +180,9 @@ def update(
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     provider: str | None = typer.Option(None, "--provider", "-p"),
     execute: bool = typer.Option(False, "--execute", help="Update task lists in the external provider."),
-    save: bool = typer.Option(True, "--save/--no-save", help="Refresh status.json and agent-context.md after updating."),
+    save: bool = typer.Option(
+        True, "--save/--no-save", help="Refresh status.json and agent-context.md after updating."
+    ),
 ) -> None:
     asyncio.run(_update(input_file, workspace, provider, execute, save))
 
@@ -218,19 +230,23 @@ async def _resume_dependencies(
         raise typer.BadParameter(f"{provider_name} does not support dependency synchronization.")
 
     failed = False
-    for (item, prerequisite), result in zip(pairs, results):
+    for (item, prerequisite), result in zip(pairs, results, strict=False):
         try:
             await provider.add_dependency(item, prerequisite)
         except Exception as error:
             failed = True
             result["status"] = "failed"
-            result["error"] = str(error) if isinstance(error, DependencyError) else "Provider could not reconcile this link."
+            result["error"] = (
+                str(error) if isinstance(error, DependencyError) else "Provider could not reconcile this link."
+            )
         else:
             result["status"] = "reconciled"
 
     _echo_json(results)
     if failed:
-        typer.echo("Some dependency links failed. After correcting the errors, rerun this command with --execute.", err=True)
+        typer.echo(
+            "Some dependency links failed. After correcting the errors, rerun this command with --execute.", err=True
+        )
         raise typer.Exit(1)
 
 
@@ -243,8 +259,12 @@ def discover(
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     provider: str | None = typer.Option(None, "--provider", "-p"),
     label: str | None = typer.Option(None, "--label", "-l", help="Provider label name or ID used to filter items."),
-    assignee: str | None = typer.Option(None, "--assignee", "-a", help="Provider username or @me used to filter items."),
-    status: str | None = typer.Option(None, "--status", "-s", help="Provider status name or configured alias used to filter items."),
+    assignee: str | None = typer.Option(
+        None, "--assignee", "-a", help="Provider username or @me used to filter items."
+    ),
+    status: str | None = typer.Option(
+        None, "--status", "-s", help="Provider status name or configured alias used to filter items."
+    ),
     output_name: str = typer.Option(
         "discovered",
         "--output-name",
@@ -271,12 +291,16 @@ def preview_update(
     try:
         requirements = parse_markdown_requirements(input_file.read_text(encoding="utf-8"), runtime.config)
     except (OSError, ValueError):
-        _task_comparison_error("markdown", "Check that the requirements file is readable UTF-8 and valid WorkForge Markdown.")
+        _task_comparison_error(
+            "markdown", "Check that the requirements file is readable UTF-8 and valid WorkForge Markdown."
+        )
 
     try:
         matches = _match_task_updates(input_file, runtime, selected, requirements)
     except (OSError, ValueError, TypeError, AttributeError):
-        _task_comparison_error("resolve", "Check the saved items for this filename and match each requirement by title.")
+        _task_comparison_error(
+            "resolve", "Check the saved items for this filename and match each requirement by title."
+        )
 
     try:
         _echo_json({"items": asyncio.run(_compare_task_updates(adapter, matches))})
@@ -290,10 +314,7 @@ def _task_comparison_error(step: str, message: str) -> None:
 
 
 async def _compare_task_updates(adapter, matches):
-    return [
-        (await adapter.compare_task_update(item, requirement)).model_dump()
-        for item, requirement in matches
-    ]
+    return [(await adapter.compare_task_update(item, requirement)).model_dump() for item, requirement in matches]
 
 
 @app.command(help="Read live status for saved items.")
@@ -301,7 +322,9 @@ def status(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     provider: str | None = typer.Option(None, "--provider", "-p"),
-    save: bool = typer.Option(False, "--save", help="Save status output under workspace output/<input-name>/status.json."),
+    save: bool = typer.Option(
+        False, "--save", help="Save status output under workspace output/<input-name>/status.json."
+    ),
 ) -> None:
     asyncio.run(_status(input_file, workspace, provider, save))
 
@@ -311,7 +334,9 @@ def agent_context(
     input_file: Path,
     workspace: Path = typer.Option(..., "--workspace", "-w"),
     provider: str | None = typer.Option(None, "--provider", "-p"),
-    save: bool = typer.Option(False, "--save", help="Save agent context under workspace output/<input-name>/agent-context.md."),
+    save: bool = typer.Option(
+        False, "--save", help="Save agent context under workspace output/<input-name>/agent-context.md."
+    ),
 ) -> None:
     asyncio.run(_agent_context(input_file, workspace, provider, save))
 
@@ -459,7 +484,9 @@ def complete_task(
     item: str = typer.Option(..., "--item", "-i", help="Item title, item ID, or unique title substring."),
     task: str = typer.Option(..., "--task", "-t", help="Task title, task ID, or unique title substring."),
     provider: str | None = typer.Option(None, "--provider", "-p"),
-    save: bool = typer.Option(True, "--save/--no-save", help="Refresh status.json and agent-context.md after completion."),
+    save: bool = typer.Option(
+        True, "--save/--no-save", help="Refresh status.json and agent-context.md after completion."
+    ),
 ) -> None:
     asyncio.run(_complete_task(input_file, workspace, item, task, provider, save))
 
@@ -495,7 +522,9 @@ def comment_item(
     item: str = typer.Option(..., "--item", "-i", help="Item title, item ID, or unique title substring."),
     text: str = typer.Option(..., "--text", "-t", help="Comment text to add to the item."),
     provider: str | None = typer.Option(None, "--provider", "-p"),
-    save: bool = typer.Option(True, "--save/--no-save", help="Refresh status.json and agent-context.md after commenting."),
+    save: bool = typer.Option(
+        True, "--save/--no-save", help="Refresh status.json and agent-context.md after commenting."
+    ),
 ) -> None:
     asyncio.run(_comment_item(input_file, workspace, item, text, provider, save))
 
@@ -519,7 +548,9 @@ def claim_item(
     item: str = typer.Option(..., "--item", "-i", help="Item title, item ID, or unique title substring."),
     assignee: str = typer.Option("@me", "--assignee", "-a", help="Provider username or @me."),
     provider: str | None = typer.Option(None, "--provider", "-p"),
-    save: bool = typer.Option(True, "--save/--no-save", help="Refresh status.json and agent-context.md after assignment."),
+    save: bool = typer.Option(
+        True, "--save/--no-save", help="Refresh status.json and agent-context.md after assignment."
+    ),
 ) -> None:
     asyncio.run(_claim_item(input_file, workspace, item, assignee, provider, save))
 
@@ -575,7 +606,9 @@ async def _create(
                     try:
                         path = _save_partial_creation(runtime.path, input_file, created)
                     except OSError:
-                        typer.echo("Could not save partial items locally. Keep the item references printed above.", err=True)
+                        typer.echo(
+                            "Could not save partial items locally. Keep the item references printed above.", err=True
+                        )
                     else:
                         typer.echo(f"Saved {path}", err=True)
             raise typer.Exit(1) from None
@@ -584,7 +617,7 @@ async def _create(
             by_ref[requirement.requirement_id] = item
         created.append(_created_item_reference(requirement, item))
 
-    for requirement, item in zip(requirements, items):
+    for requirement, item in zip(requirements, items, strict=False):
         for ref in requirement.depends_on:
             prerequisite = by_ref[ref]
             try:
@@ -643,7 +676,10 @@ async def _update(
 
 
 def _match_task_updates(
-    input_file: Path, runtime: WorkspaceRuntime, provider_name: str, requirements: list[Requirement],
+    input_file: Path,
+    runtime: WorkspaceRuntime,
+    provider_name: str,
+    requirements: list[Requirement],
 ) -> list[tuple[CreatedItem, Requirement]]:
     items = _load_created_items(runtime.path, input_file, provider_name)
     return [(_find_created_item_by_title(items, requirement.title), requirement) for requirement in requirements]
@@ -709,7 +745,8 @@ async def _agent_context(input_file: Path, workspace: Path, provider_name: str |
     runtime = load_workspace(workspace)
     statuses = await _load_item_statuses(runtime, input_file, provider_name)
     output = _build_agent_context(
-        statuses, _load_technical_references(runtime, input_file, provider_name),
+        statuses,
+        _load_technical_references(runtime, input_file, provider_name),
         _load_documentation_impacts(runtime.path, input_file),
     )
     typer.echo(output)
@@ -728,7 +765,9 @@ async def _item_context(
     if input_file is None:
         selected_provider = provider_name or runtime.config.default_provider
         try:
-            provider = build_provider(selected_provider, runtime.config.providers.get(selected_provider, {}), runtime.env)
+            provider = build_provider(
+                selected_provider, runtime.config.providers.get(selected_provider, {}), runtime.env
+            )
             status = await provider.get_item_status_by_id(item_ref)
         except (ItemLookupError, ValueError) as error:
             raise typer.BadParameter(str(error)) from None
@@ -867,29 +906,17 @@ def _load_created_items(workspace_path: Path, input_file: Path, provider_name: s
         raise FileNotFoundError(f"Created items output not found: {items_path}")
 
     raw_items = json.loads(items_path.read_text())
-    return [
-        CreatedItem.model_validate(item)
-        for item in raw_items
-        if item.get("provider") == provider_name
-    ]
+    return [CreatedItem.model_validate(item) for item in raw_items if item.get("provider") == provider_name]
 
 
 def _find_created_item(items: list[CreatedItem], item_ref: str) -> CreatedItem:
-    exact_matches = [
-        item
-        for item in items
-        if item.id == item_ref or item.title.casefold() == item_ref.casefold()
-    ]
+    exact_matches = [item for item in items if item.id == item_ref or item.title.casefold() == item_ref.casefold()]
     if len(exact_matches) == 1:
         return exact_matches[0]
     if len(exact_matches) > 1:
         raise ValueError(f"Multiple items matched exactly: {item_ref}")
 
-    partial_matches = [
-        item
-        for item in items
-        if item_ref.casefold() in item.title.casefold()
-    ]
+    partial_matches = [item for item in items if item_ref.casefold() in item.title.casefold()]
     if len(partial_matches) == 1:
         return partial_matches[0]
     if len(partial_matches) > 1:
@@ -910,20 +937,14 @@ def _find_created_item_by_title(items: list[CreatedItem], title: str) -> Created
 
 def _find_item_status(statuses: list[ItemStatus], item_ref: str) -> ItemStatus:
     exact_matches = [
-        status
-        for status in statuses
-        if status.id == item_ref or status.title.casefold() == item_ref.casefold()
+        status for status in statuses if status.id == item_ref or status.title.casefold() == item_ref.casefold()
     ]
     if len(exact_matches) == 1:
         return exact_matches[0]
     if len(exact_matches) > 1:
         raise ValueError(f"Multiple items matched exactly: {item_ref}")
 
-    partial_matches = [
-        status
-        for status in statuses
-        if item_ref.casefold() in status.title.casefold()
-    ]
+    partial_matches = [status for status in statuses if item_ref.casefold() in status.title.casefold()]
     if len(partial_matches) == 1:
         return partial_matches[0]
     if len(partial_matches) > 1:
@@ -1067,7 +1088,9 @@ def _build_item_context(
         lines.append("- None")
 
     if not has_source:
-        lines.extend(["", "## Local Source", "", "Use a saved source to include local technical references and update tasks."])
+        lines.extend(
+            ["", "## Local Source", "", "Use a saved source to include local technical references and update tasks."]
+        )
         return "\n".join(lines).rstrip() + "\n"
 
     lines.extend(
@@ -1079,7 +1102,7 @@ def _build_item_context(
             "",
             "```bash",
             "workforge complete-task <input-file> --workspace <workspace> "
-            f"--item \"{status.id}\" --task \"<task-id-or-title>\"",
+            f'--item "{status.id}" --task "<task-id-or-title>"',
             "```",
         ]
     )

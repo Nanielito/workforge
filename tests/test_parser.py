@@ -7,7 +7,8 @@ from workforge.core.parser import parse_markdown_requirements
 def test_task_ids_are_optional_and_unique_per_requirement() -> None:
     config = WorkspaceConfig(name="test")
     first, second = parse_markdown_requirements(
-        "## A\n- [id: review] Review\n- Legacy\n## B\n- [id: review] Other", config,
+        "## A\n- [id: review] Review\n- Legacy\n## B\n- [id: review] Other",
+        config,
     )
     assert first.model_dump()["tasks"] == [
         {"id": "review", "title": "Review", "done": False},
@@ -20,16 +21,16 @@ def test_task_ids_are_optional_and_unique_per_requirement() -> None:
 
 def test_dependencies_resolve_forward_references() -> None:
     first, second, legacy = parse_markdown_requirements(
-        "## Frontend\nID: ui\nDepends_on: api, schema\n"
-        "## Backend\nID: api\n## Schema\nID: schema\n",
+        "## Frontend\nID: ui\nDepends_on: api, schema\n## Backend\nID: api\n## Schema\nID: schema\n",
         WorkspaceConfig(name="parser-test"),
     )
     assert first.model_dump()["depends_on"] == ["api", "schema"]
     assert second.model_dump()["requirement_id"] == "api"
     assert "depends_on" not in legacy.model_dump()
-    assert "requirement_id" not in parse_markdown_requirements(
-        "## Legacy", WorkspaceConfig(name="parser-test")
-    )[0].model_dump()
+    assert (
+        "requirement_id"
+        not in parse_markdown_requirements("## Legacy", WorkspaceConfig(name="parser-test"))[0].model_dump()
+    )
 
 
 @pytest.mark.parametrize(

@@ -60,7 +60,9 @@ def test_add_dependency_skips_existing_link_on_a_later_page() -> None:
         page = request.url.params["page"]
         pages.append(page)
         if page == "1":
-            return httpx.Response(200, json=[{"id": 123}], headers={"Link": '<https://api.github.com/?page=2>; rel="next"'})
+            return httpx.Response(
+                200, json=[{"id": 123}], headers={"Link": '<https://api.github.com/?page=2>; rel="next"'}
+            )
         assert page == "2"
         return httpx.Response(200, json=[{"id": 4321}])
 
@@ -180,7 +182,8 @@ def test_sync_tasks_preserves_completion_and_unmanaged_body() -> None:
 def test_task_ids_preserve_state_through_adoption_rename_and_reorder() -> None:
     legacy = _build_issue_body(Requirement(title="Item", tasks=[WorkTask(title="Existing", done=True)]))
     adopted = _sync_tasks_in_issue_body(
-        legacy, Requirement(title="Item", tasks=[WorkTask(id="keep", title="Existing")]),
+        legacy,
+        Requirement(title="Item", tasks=[WorkTask(id="keep", title="Existing")]),
     )
     updated = _sync_tasks_in_issue_body(
         adopted,
@@ -303,9 +306,7 @@ def test_get_item_status_reads_issue_and_managed_tasks() -> None:
         transport=httpx.MockTransport(respond),
     )
 
-    status = asyncio.run(
-        provider.get_item_status(CreatedItem(provider="github", id="12", title="Fallback title"))
-    )
+    status = asyncio.run(provider.get_item_status(CreatedItem(provider="github", id="12", title="Fallback title")))
 
     assert status.closed is True
     assert [(task.id, task.title, task.done) for task in status.tasks] == [
@@ -376,7 +377,9 @@ def test_move_item_updates_project_status_from_configured_alias() -> None:
                 "field": "status-field-node",
                 "option": "done-option",
             }
-            return httpx.Response(200, json={"data": {"updateProjectV2ItemFieldValue": {"projectV2Item": {"id": "project-item-node"}}}})
+            return httpx.Response(
+                200, json={"data": {"updateProjectV2ItemFieldValue": {"projectV2Item": {"id": "project-item-node"}}}}
+            )
 
         assert payload["variables"] == {
             "owner": "owner",
@@ -407,11 +410,7 @@ def test_move_item_updates_project_status_from_configured_alias() -> None:
                     },
                     "repository": {
                         "issue": {
-                            "projectItems": {
-                                "nodes": [
-                                    {"id": "project-item-node", "project": {"id": "project-node"}}
-                                ]
-                            }
+                            "projectItems": {"nodes": [{"id": "project-item-node", "project": {"id": "project-node"}}]}
                         }
                     },
                 }
@@ -429,9 +428,7 @@ def test_move_item_updates_project_status_from_configured_alias() -> None:
         transport=httpx.MockTransport(respond),
     )
 
-    status = asyncio.run(
-        provider.move_item(CreatedItem(provider="github", id="12", title="Add status view"), "done")
-    )
+    status = asyncio.run(provider.move_item(CreatedItem(provider="github", id="12", title="Add status view"), "done"))
 
     assert status.id == "12"
 
@@ -471,7 +468,7 @@ def test_discover_items_paginates_and_filters_repository_state_and_label() -> No
                 "repository": {"nameWithOwner": repository},
                 "labels": {"nodes": [{"id": "label-node", "name": "enhancement"}]},
                 "assignees": {"nodes": []},
-            }
+            },
         }
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -488,11 +485,7 @@ def test_discover_items_paginates_and_filters_repository_state_and_label() -> No
             json={
                 "data": {
                     "viewer": {"login": "owner"},
-                    "user": {
-                        "projectV2": {
-                            "items": {"nodes": nodes, "pageInfo": page_info}
-                        }
-                    }
+                    "user": {"projectV2": {"items": {"nodes": nodes, "pageInfo": page_info}}},
                 }
             },
         )
@@ -516,9 +509,7 @@ def test_discover_items_paginates_and_filters_repository_state_and_label() -> No
 def test_discover_items_filters_assignee_and_project_status_alias() -> None:
     def item(number: int, assignee: str, status: str) -> dict[str, object]:
         return {
-            "fieldValues": {
-                "nodes": [{"name": status, "field": {"name": "Status"}}]
-            },
+            "fieldValues": {"nodes": [{"name": status, "field": {"name": "Status"}}]},
             "content": {
                 "number": number,
                 "title": f"Issue {number}",

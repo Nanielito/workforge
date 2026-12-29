@@ -46,10 +46,13 @@ def save_missing_credentials(workspace: Path, prompt: Callable[[str], str]) -> b
 def _require_ignored_env(path: Path) -> None:
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise CredentialSetupError("The workspace .env must be a regular file.")
-    if run(
-        ["git", "-C", str(path.parent), "check-ignore", "--quiet", "--", path.name],
-        stdout=DEVNULL,
-        stderr=DEVNULL,
-        check=False,
-    ).returncode != 0:
+    if (
+        run(
+            ["git", "-C", str(path.parent), "check-ignore", "--quiet", "--", path.name],
+            stdout=DEVNULL,
+            stderr=DEVNULL,
+            check=False,
+        ).returncode
+        != 0
+    ):
         raise CredentialSetupError("Use an untracked, Git-ignored workspace .env file before entering credentials.")

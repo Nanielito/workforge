@@ -48,7 +48,9 @@ class JiraProvider(PlanningProvider):
                 user = user_response.json()
                 project = project_response.json()
         except (httpx.HTTPError, ValueError) as error:
-            return ProviderCheck(provider=self.name, ok=False, message=f"Jira request failed: {self._safe_message(error)}")
+            return ProviderCheck(
+                provider=self.name, ok=False, message=f"Jira request failed: {self._safe_message(error)}"
+            )
 
         return ProviderCheck(
             provider=self.name,
@@ -219,7 +221,9 @@ class JiraProvider(PlanningProvider):
                 description = issue.get("fields", {}).get("description") or _empty_adf_document()
                 updated = _sync_adf_tasks(description, requirement)
                 if updated != description:
-                    response = await client.put(f"/rest/api/3/issue/{item.id}", json={"fields": {"description": updated}})
+                    response = await client.put(
+                        f"/rest/api/3/issue/{item.id}", json={"fields": {"description": updated}}
+                    )
                     response.raise_for_status()
                     issue["fields"]["description"] = updated
         except (httpx.HTTPError, ValueError) as error:
@@ -243,7 +247,9 @@ class JiraProvider(PlanningProvider):
                 task = _find_adf_task(description, task_ref)
                 if task.get("attrs", {}).get("state") != "DONE":
                     task.setdefault("attrs", {})["state"] = "DONE"
-                    response = await client.put(f"/rest/api/3/issue/{item.id}", json={"fields": {"description": description}})
+                    response = await client.put(
+                        f"/rest/api/3/issue/{item.id}", json={"fields": {"description": description}}
+                    )
                     response.raise_for_status()
         except (httpx.HTTPError, ValueError) as error:
             raise RuntimeError(f"Jira request failed: {self._safe_message(error)}") from error
@@ -413,7 +419,7 @@ class JiraProvider(PlanningProvider):
         assignee_ref: str | None,
         status_ref: str | None,
     ) -> str:
-        clauses = [f'project = {_jql_quote(self.project_key)}', 'statusCategory != "Done"']
+        clauses = [f"project = {_jql_quote(self.project_key)}", 'statusCategory != "Done"']
         if label_ref:
             label = self.labels.get(label_ref, label_ref) if isinstance(self.labels, dict) else label_ref
             clauses.append(f"labels = {_jql_quote(str(label))}")
@@ -460,7 +466,11 @@ def _empty_adf_document() -> dict[str, Any]:
 
 
 def _paragraph_adf(text: str) -> dict[str, Any]:
-    return {"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]}
+    return {
+        "type": "doc",
+        "version": 1,
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}],
+    }
 
 
 def _jql_quote(value: str) -> str:
@@ -509,7 +519,7 @@ def _sync_adf_tasks(description: dict[str, Any], requirement: Requirement) -> di
     )
 
     tasks = []
-    for index, (task, done) in enumerate(zip(requirement.tasks, completed), start=1):
+    for index, (task, done) in enumerate(zip(requirement.tasks, completed, strict=False), start=1):
         tasks.append(
             {
                 "type": "taskItem",
