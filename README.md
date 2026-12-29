@@ -260,7 +260,9 @@ workforge discover workspaces/trello-example/inbox/sample-requirements.md --work
 
 If a provider request fails during discovery, WorkForge exits with code 1 and
 reports the failure on stderr. It prints no partial JSON and leaves any existing
-`items.json` unchanged, even if earlier pages succeeded.
+`items.json` unchanged, even if earlier pages succeeded. Jira treats a missing or
+malformed `issues` list as a failure. A valid `{"issues": []}` response with no
+further pages or prior results saves an empty list with `--save`.
 
 GitHub discovery can also filter by assignee and configured Project status:
 

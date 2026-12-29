@@ -463,3 +463,55 @@ def test_preview_output_matches_saved_json(tmp_path: Path, save: bool) -> None:
         assert not (tmp_path / "output").exists()
         content = result.stdout
     assert content == json.dumps(json.loads(content), indent=2) + "\n"
+
+
+def _run_jira_discovery(tmp_path, monkeypatch, pages):
+    (tmp_path / "workforge.yaml").write_text("name: discovery\n")
+    mapping = tmp_path / "output/discovered/items.json"
+    mapping.parent.mkdir(parents=True)
+    mapping.write_bytes(b"previous\n")
+    provider = JiraProvider(
+        {"site_url": "https://jira.example.org", "project_key": "DEMO", "issue_type": "Task"},
+        {"JIRA_EMAIL": "user@example.org", "JIRA_API_TOKEN": "example"},
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=pages.pop(0))),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    result = CliRunner().invoke(app, ["discover", "-w", str(tmp_path), "-p", "jira", "--save"])
+
+    assert not pages
+    return result, mapping
+
+
+def test_jira_discovery_saves_valid_empty_result(tmp_path, monkeypatch):
+    result, mapping = _run_jira_discovery(tmp_path, monkeypatch, [{"issues": []}])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout.splitlines()[0]) == []
+    assert json.loads(mapping.read_text()) == []
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {},
+        [],
+        {"issues": {}},
+        {"issues": None},
+        {"issues": [None]},
+        {"issues": [{}]},
+        {"issues": [{"key": " "}]},
+        {"issues": [{"key": "DEMO-2", "fields": None}]},
+        {"issues": [{"key": "DEMO-2", "fields": {"summary": ["private"]}}]},
+        {"issues": [], "nextPageToken": False},
+    ],
+)
+@pytest.mark.parametrize("later", [False, True])
+def test_jira_discovery_rejects_invalid_page(tmp_path, monkeypatch, page, later):
+    pages = [{"issues": [{"key": "DEMO-1"}], "nextPageToken": "more"}] if later else []
+    pages.append(page)
+    result, mapping = _run_jira_discovery(tmp_path, monkeypatch, pages)
+
+    assert result.exit_code == 1
+    assert not result.stdout
+    assert result.stderr == "Discovery failed. Check your connection, workspace configuration and provider access.\n"
+    assert mapping.read_bytes() == b"previous\n"
