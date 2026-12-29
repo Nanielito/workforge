@@ -6,7 +6,13 @@ import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
 from workforge.providers.base import DependencyError
-from workforge.providers.github import GitHubProvider, _build_issue_body, _sync_tasks_in_issue_body
+from workforge.providers.github import (
+    GitHubProvider,
+    _build_issue_body,
+    _complete_task_in_issue_body,
+    _sync_tasks_in_issue_body,
+    _task_statuses_from_issue_body,
+)
 from workforge.providers.registry import build_provider
 
 
@@ -590,3 +596,39 @@ def test_comment_item_adds_issue_comment_and_returns_status() -> None:
     )
 
     assert status.id == "12"
+
+
+@pytest.mark.parametrize("marker", ["`", "~"])
+def test_fenced_tasks_are_literal(marker: str) -> None:
+    fence = marker * 4
+    example = f"{fence}md\r\n## Tasks\r\n- [ ] Example\r\n{marker * 3}\r\n{fence}"
+    assert not _task_statuses_from_issue_body(example)
+    body = f"{example}\n\n## Tasks\n\n- [ ] Actual"
+    assert [task.title for task in _task_statuses_from_issue_body(body)] == ["Actual"]
+    assert _complete_task_in_issue_body(body, "task-1") == body.replace("[ ] Actual", "[x] Actual")
+    requirement = Requirement(title="Real", tasks=[WorkTask(title="Actual")])
+    assert _sync_tasks_in_issue_body(body, requirement) == body
+    assert _sync_tasks_in_issue_body(example, requirement) == body
+    assert _sync_tasks_in_issue_body(body, Requirement(title="Real")) == example + "\n"
+
+
+def test_example_inside_managed_section_survives_repeated_updates() -> None:
+    example = "~~~\r\n## Notes\r\n- [x] Fake\r\n~~~\r\n"
+    body = f"## Tasks\n\n{example}- [ ] Real\n\n## Notes\nKeep me"
+    assert _complete_task_in_issue_body(body, "Real") == body.replace("[ ] Real", "[x] Real")
+    requirement = Requirement(title="Item", tasks=[WorkTask(title="New")])
+    updated = _sync_tasks_in_issue_body(body, requirement)
+    assert updated == f"## Tasks\n\n- [ ] New\n\n{example}## Notes\nKeep me"
+    assert _sync_tasks_in_issue_body(updated, requirement) == updated
+    assert _sync_tasks_in_issue_body(updated, Requirement(title="Item")) == example + "## Notes\nKeep me"
+
+
+@pytest.mark.parametrize("marker", ["````", "~~~"])
+def test_close_unfinished_example_before_appending_tasks(marker: str) -> None:
+    example = f"{marker}md\n## Tasks\n- [ ] Example"
+    requirement = Requirement(title="Item", description=example, tasks=[WorkTask(title="Actual")])
+    expected = f"{example}\n{marker}\n\n## Tasks\n\n- [ ] Actual"
+    assert _build_issue_body(requirement) == expected
+    assert _sync_tasks_in_issue_body(example, requirement) == expected
+    assert _sync_tasks_in_issue_body(expected, requirement) == expected
+    assert [task.title for task in _task_statuses_from_issue_body(expected)] == ["Actual"]

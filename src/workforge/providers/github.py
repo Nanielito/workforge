@@ -3,6 +3,7 @@ from typing import Any
 
 import httpx
 
+from workforge.core.parser import fenced_lines
 from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import (
     CreatedItem,
@@ -957,11 +958,17 @@ class GitHubProvider(PlanningProvider):
 
 
 def _build_issue_body(requirement: Requirement) -> str:
-    parts = [requirement.description] if requirement.description else []
-    if requirement.tasks:
-        tasks = "\n".join(f"- [{'x' if task.done else ' '}] {task_text(task)}" for task in requirement.tasks)
-        parts.append(f"## Tasks\n\n{tasks}")
-    return "\n\n".join(parts)
+    if not requirement.tasks:
+        return requirement.description
+    tasks = [f"- [{'x' if task.done else ' '}] {task_text(task)}" for task in requirement.tasks]
+    return _append_tasks(requirement.description, tasks)
+
+
+def _append_tasks(body: str, tasks: list[str]) -> str:
+    _, unclosed = fenced_lines(body.splitlines())
+    if unclosed:
+        body += ("" if body.endswith("\n") else "\n") + unclosed
+    return (body + "\n\n" if body else "") + "## Tasks\n\n" + "\n".join(tasks)
 
 
 def _task_statuses_from_issue_body(body: str) -> list[TaskStatus]:
@@ -975,7 +982,11 @@ def _task_statuses_from_issue_body(body: str) -> list[TaskStatus]:
 def _task_entries(body: str) -> list[tuple[str, str, bool, int]]:
     tasks: list[tuple[str, str, bool, int]] = []
     in_tasks = False
-    for line_index, line in enumerate(body.splitlines()):
+    lines = body.splitlines()
+    fenced, _ = fenced_lines(lines)
+    for line_index, line in enumerate(lines):
+        if line_index in fenced:
+            continue
         if line.strip() == "## Tasks":
             in_tasks = True
             continue
@@ -1020,21 +1031,34 @@ def _complete_task_in_issue_body(body: str, task_ref: str) -> str:
 
 
 def _sync_tasks_in_issue_body(body: str, requirement: Requirement) -> str:
-    lines = body.splitlines()
-    start = next((index for index, line in enumerate(lines) if line.strip() == "## Tasks"), None)
-    after_start = (start if start is not None else -1) + 1
-    end = next((index for index in range(after_start, len(lines)) if lines[index].startswith("## ")), len(lines))
     completed = task_completion(requirement.tasks, [(text, done) for _, text, done, _ in _task_entries(body)])
     task_lines = [
         f"- [{'x' if done else ' '}] {task_text(task)}"
         for task, done in zip(requirement.tasks, completed, strict=False)
     ]
-    section = ["## Tasks", "", *task_lines, *([""] if end < len(lines) else [])] if task_lines else []
-
+    lines = body.splitlines(keepends=True)
+    fenced, _ = fenced_lines(lines)
+    start = next((i for i, line in enumerate(lines) if i not in fenced and line.strip() == "## Tasks"), None)
     if start is None:
-        updated = [*lines, *([""] if lines and task_lines else []), *section]
-    else:
-        updated = [*lines[:start], *section, *lines[end:]]
-    while updated and not updated[-1]:
-        updated.pop()
-    return "\n".join(updated) + ("\n" if updated and body.endswith("\n") else "")
+        if not task_lines:
+            return body
+        return _append_tasks(body, task_lines) + ("\n" if body.endswith("\n") else "")
+
+    end = next((i for i in range(start + 1, len(lines)) if i not in fenced and lines[i].startswith("## ")), len(lines))
+    examples = "".join(lines[i] for i in range(start + 1, end) if i in fenced)
+    suffix = examples + "".join(lines[end:])
+    prefix = "".join(lines[:start])
+    if not task_lines:
+        if suffix:
+            return prefix + suffix
+        trimmed = prefix.rstrip("\r\n")
+        if not trimmed:
+            return ""
+        line_count = len(trimmed.splitlines())
+        if line_count - 1 in fenced:
+            return "".join(lines[:line_count])
+        return trimmed + ("\n" if body.endswith("\n") else "")
+
+    section = "## Tasks\n\n" + "\n".join(task_lines)
+    separator = "\n\n" if suffix else ("\n" if body.endswith("\n") else "")
+    return prefix + section + separator + suffix

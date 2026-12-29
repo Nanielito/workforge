@@ -69,3 +69,44 @@ def test_preview_update_is_read_only_and_returns_json(tmp_path, monkeypatch, mod
     if mode == "changed":
         tasks.append({"id": "new", "title": "Nueva tarea", "done": False})
     assert comparison["projected"]["tasks"] == tasks
+
+
+def test_preview_matches_fenced_issue_update_and_retry(tmp_path, monkeypatch) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: github\n")
+    source = tmp_path / "demo.md"
+    source.write_text("## Demo\n- Actual\n- Added\n")
+    mapping = tmp_path / "output/demo/items.json"
+    mapping.parent.mkdir(parents=True)
+    mapping.write_text('[{"provider":"github","id":"63","title":"Demo"}]')
+    example = "```md\n## Tasks\n- [x] Added\n```\n\n"
+    original = example + "## Tasks\n\n- [x] Actual"
+    issue = {"number": 63, "title": "Demo", "state": "open", "body": original}
+    methods = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/repos/example/studio/issues/63"
+        methods.append(request.method)
+        if request.method == "PATCH":
+            payload = json.loads(request.content)
+            assert payload == {"body": original + "\n- [ ] Added"}
+            issue.update(payload)
+        return httpx.Response(200, json=issue)
+
+    provider = GitHubProvider(
+        {"owner": "example", "repository": "studio", "project_number": 5},
+        {"GITHUB_TOKEN": "example"},
+        transport=httpx.MockTransport(respond),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    runner = CliRunner()
+    args = [str(source), "-w", str(tmp_path)]
+    preview = runner.invoke(app, ["preview-update", *args])
+    assert preview.exit_code == 0, preview.output
+    assert methods == ["GET"]
+    (comparison,) = json.loads(preview.stdout)["items"]
+    assert comparison["changed"]
+    for _ in range(2):
+        result = runner.invoke(app, ["update", *args, "--execute", "--no-save"])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout) == [comparison["projected"]]
+    assert methods == ["GET", "GET", "PATCH", "GET"]
