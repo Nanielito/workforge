@@ -7,8 +7,9 @@ import pytest
 from rich.text import Text
 from typer.testing import CliRunner
 
-from workforge.cli import _output_dir_for, _output_ref_for, _save_output, app
+from workforge.cli import _output_ref_for, app
 from workforge.models import CreatedItem
+from workforge.output import output_dir_for, save_json
 from workforge.providers.base import DependencyError
 from workforge.providers.github import GitHubProvider
 from workforge.providers.jira import JiraProvider
@@ -372,7 +373,7 @@ def test_create_reports_missing_provider_configuration(tmp_path, monkeypatch, pr
 
 
 def test_output_dir_for_uses_input_stem_under_workspace_output() -> None:
-    output_dir = _output_dir_for(
+    output_dir = output_dir_for(
         Path("workspaces/sample-project"),
         Path("workspaces/sample-project/inbox/release-requirements.md"),
     )
@@ -392,7 +393,7 @@ def test_save_output_writes_json_file(tmp_path: Path) -> None:
     input_file = workspace / "inbox" / "requirements.md"
     payload = [{"title": "Fix UI"}]
 
-    output_path = _save_output(workspace, input_file, "items.json", payload)
+    output_path = save_json(workspace, input_file, "items.json", payload)
 
     assert output_path == workspace / "output" / "requirements" / "items.json"
     assert output_path.read_text() == '[\n  {\n    "title": "Fix UI"\n  }\n]\n'
@@ -440,3 +441,25 @@ def test_discover_reports_safe_failure_without_replacing_items(tmp_path, monkeyp
     assert result.exit_code == 1
     assert not result.stdout
     assert result.stderr == "Discovery failed. Check your connection, workspace configuration and provider access.\n"
+
+
+@pytest.mark.parametrize("save", [False, True])
+def test_preview_output_matches_saved_json(tmp_path: Path, save: bool) -> None:
+    (tmp_path / "workforge.yaml").write_text("name: demo\n")
+    source = tmp_path / "release.md"
+    source.write_text("## Fix UI\n- Review\n")
+    args = ["preview", str(source), "-w", str(tmp_path)]
+    if save:
+        args.append("--save")
+    result = CliRunner().invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    assert not result.stderr
+    path = tmp_path / "output/release/preview.json"
+    if save:
+        content = path.read_text()
+        assert result.stdout == f"{content}Saved {path}\n"
+    else:
+        assert not (tmp_path / "output").exists()
+        content = result.stdout
+    assert content == json.dumps(json.loads(content), indent=2) + "\n"
