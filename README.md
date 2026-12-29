@@ -411,6 +411,34 @@ Check provider credentials and workspace configuration:
 workforge providers test --workspace workspaces/trello-example --provider trello
 ```
 
+### Close a GitHub issue
+
+An **item** is the entire issue, ticket or card. A **task** is a managed
+checkbox inside it. Use `complete-task` to check one task and `move-item`
+to change project status. Only GitHub currently supports `close-item`.
+
+Use `Closes #61` for automatic closure when a PR completes the work on the
+default branch. Use `Refs #61` if verification remains. After manual verification,
+preview closure with the exact issue number in your workspace repository.
+No saved requirement or project number is needed.
+
+```bash
+workforge close-item -w .workforge -p github --item 61 --reason completed --comment "Verified the release manually."
+workforge close-item -w .workforge -p github --item 62 --reason not_planned
+```
+
+Choose `completed` for finished work or `not_planned` for a dropped requirement.
+Review the target URL, requested reason, optional comment and pending tasks.
+With explicit approval, repeat the chosen command with `--execute`. Fine-grained
+tokens need Issues read access for preview and Issues write access for execution.
+
+JSON includes `item`, the requested `reason` and `comment`, and an `action` of
+`preview`, `closed` or `already_closed`. Warnings about incomplete tasks go to
+stderr. Closure preserves checkboxes and leaves project changes to automation.
+An already closed issue keeps its reason and receives no comment. The comment
+is sent after closure. If delivery fails, check the issue before adding the
+comment separately.
+
 ### Check GitHub Actions
 
 Use `pr-context` for checks on a PR’s head commit. Use `workflow-runs` to

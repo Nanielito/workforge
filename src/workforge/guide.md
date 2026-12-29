@@ -129,6 +129,21 @@ Run `workforge pr-create --workspace .workforge --head feature/example --base ma
 to preview a GitHub PR for a pushed branch. After the user approves the
 preview, rerun the same command with `--execute` to open the PR.
 
+## Close an item after manual verification
+
+An item is the entire issue, ticket or card. A task is a managed checkbox
+inside it. Use `complete-task` for one checkbox. For a GitHub issue that
+remains open after a PR using `Refs #61`, preview closure by exact number:
+
+```bash
+workforge close-item -w .workforge -p github --item 61 --reason completed --comment "Verified manually."
+```
+
+Use `--reason not_planned` for dismissed work. Review the issue URL, reason,
+optional comment and pending tasks. With approval, repeat with `--execute`.
+Closure leaves checkboxes unchanged. Already closed issues receive no writes.
+Use `Closes #61` for automatic closure when merging a PR that finishes the work.
+
 ## Know what a command changes
 
 - Local only: `guide`, `--help`, and `preview`. `init`, `setup`, and
@@ -136,8 +151,8 @@ preview, rerun the same command with `--execute` to open the PR.
   `record-documentation-impact` records a local suggestion.
 - Provider reads: `providers test`, `discover`, `status`, `agent-context`,
   `item-context`, `pr-context`, `workflow-runs`, and `pr-list`. `--save` writes local output where supported.
-- Provider writes: `create` can write as configured above. `pr-create` writes
-  only with `--execute`. `resume-dependencies`
+- Provider writes: `create` can write as configured above. `pr-create` and `close-item`
+  write only with `--execute`. `resume-dependencies`
   writes links only with `--execute`. `update` previews
   saved items by default and writes with `--execute`. `complete-task`,
   `claim-item`, `move-item`, and `comment-item` write immediately and can

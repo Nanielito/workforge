@@ -464,6 +464,30 @@ def complete_task(
     asyncio.run(_complete_task(input_file, workspace, item, task, provider, save))
 
 
+@app.command(help="Preview closing an item by exact ID, or close it with --execute.")
+def close_item(
+    workspace: Path = typer.Option(..., "--workspace", "-w"),
+    item: str = typer.Option(..., "--item", "-i", help="Exact item ID."),
+    reason: str = typer.Option(..., "--reason", help="completed or not_planned"),
+    comment: str | None = typer.Option(None, "--comment", help="Comment to post after closing."),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+    execute: bool = typer.Option(False, "--execute", help="Close the item and post any supplied comment."),
+) -> None:
+    try:
+        runtime = load_workspace(workspace)
+        name = provider or runtime.config.default_provider
+        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        result = asyncio.run(adapter.close_item(item, reason, comment=comment, execute=execute))
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
+    except (OSError, ValueError, yaml.YAMLError):
+        raise typer.BadParameter("Could not load the workspace provider for item closure.") from None
+    pending = len(result.item.tasks) - result.item.completed_tasks
+    if pending:
+        typer.echo(f"Warning: {pending} incomplete task(s) will remain unchecked.", err=True)
+    _echo_json(result.model_dump())
+
+
 @app.command("comment-item", help="Post a comment on a provider item.")
 def comment_item(
     input_file: Path,

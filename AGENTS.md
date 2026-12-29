@@ -51,7 +51,8 @@ The main flow is:
 - When the user authorizes work on a tracked issue, claim it with `workforge claim-item ... --assignee @me` and move it to `doing` before implementation. This applies to existing issues and issues created for a new requirement.
 - Treat the issue's managed tasks as the implementation checklist. Complete each task through `workforge complete-task` as soon as its behavior is implemented and its relevant check passes; leave unfinished or unverified tasks open and report them at handoff.
 - If implementation changes the checklist scope, update the workspace requirement and synchronize it through WorkForge before continuing task tracking.
-- Do not close a tracked issue or move it to `done` when implementation finishes. Leave it in `doing` while the pull request is open; the pull request or project automation closes it and moves it to `done` on merge.
+- Do not close a tracked issue or move it to `done` when implementation finishes. Leave it in `doing` while the pull request is open. Use `Closes #N` for automatic closure when a PR completes the work on the default branch. Use `Refs #N` when verification remains.
+- After manual verification or dismissal, preview `workforge close-item -w workspaces/workforge -p github --item <number> --reason <completed|not_planned>`. Review the target and unchecked tasks. Only add `--execute` with explicit authorization to close. Leave unverified tasks unchecked and project transitions to automation.
 - Keep workspace secrets in `.env`, commit only `.env.example`, and preserve workspace isolation by passing the runtime environment explicitly.
 - For tracked WorkForge implementation work, use the implementation, handoff, and review skills as the default workflow. Apply `ponytail full` unless the user explicitly overrides it. A delegated worker must receive a compact context packet containing the item and task, acceptance criterion, technical entry points, starting revision, scoped diff identity when there are pre-existing changes, required checks, write restrictions, and expected evidence; do not rely on inherited conversation context.
 - Treat CLI names, options, JSON fields, output paths, provider contracts, and workspace configuration as public interfaces. Breaking changes require explicit approval and a major release plan.
@@ -144,7 +145,7 @@ Use a Conventional Commit-style PR title and this body:
 Closes #<issue-number>
 ```
 
-Include the `Closes` line only when the work is associated with a tracked issue. Mention user-visible CLI/configuration/output changes, deferred work, and breaking or migration implications. Keep the summary factual; never claim tests passed unless they were run successfully.
+Use `Refs` for partial work or pending verification. Omit the issue line for untracked work. Mention user-visible CLI/configuration/output changes, deferred work, and breaking or migration implications. Keep the summary factual; never claim tests passed unless they were run successfully.
 
 ## Definition of done
 
