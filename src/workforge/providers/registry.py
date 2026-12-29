@@ -1,7 +1,9 @@
 import re
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from workforge.config import load_workspace
 from workforge.providers.base import PlanningProvider
 from workforge.providers.github import GitHubProvider
 from workforge.providers.jira import JiraProvider
@@ -55,3 +57,9 @@ def build_provider(name: str, config: dict[str, Any], env: dict[str, str] | None
     if provider is None:
         raise ValueError(f"Unknown provider: {name}")
     return provider(config, env or {})
+
+
+def load_workspace_provider(workspace: Path, provider: str | None) -> PlanningProvider:
+    runtime = load_workspace(workspace)
+    name = provider or runtime.config.default_provider
+    return build_provider(name, runtime.config.providers.get(name, {}), runtime.env)

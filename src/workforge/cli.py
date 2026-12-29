@@ -26,7 +26,12 @@ from workforge.core.parser import parse_markdown_requirements
 from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
 from workforge.providers.base import CreationError, DependencyError, ItemLookupError
-from workforge.providers.registry import build_provider, dependency_preview_note, describe_destination
+from workforge.providers.registry import (
+    build_provider,
+    dependency_preview_note,
+    describe_destination,
+    load_workspace_provider,
+)
 from workforge.providers.setup import SETUP_CREDENTIALS, parse_setup_settings
 
 app = typer.Typer(no_args_is_help=True, help="Manage planning items. Run 'workforge guide' for example workflows.")
@@ -359,9 +364,7 @@ def pr_context(
     provider: str | None = typer.Option(None, "--provider", "-p"),
 ) -> None:
     try:
-        runtime = load_workspace(workspace)
-        name = provider or runtime.config.default_provider
-        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        adapter = load_workspace_provider(workspace, provider)
         context = asyncio.run(adapter.get_pull_request_context(pr))
     except ItemLookupError as error:
         raise typer.BadParameter(str(error)) from None
@@ -380,9 +383,7 @@ def workflow_runs(
     run_id: int | None = typer.Option(None, "--run-id", help="Exact run ID. Use without filters."),
 ) -> None:
     try:
-        runtime = load_workspace(workspace)
-        name = provider or runtime.config.default_provider
-        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        adapter = load_workspace_provider(workspace, provider)
         runs = asyncio.run(adapter.workflow_runs(branch=branch, workflow=workflow, sha=sha, run_id=run_id))
     except ItemLookupError as error:
         raise typer.BadParameter(str(error)) from None
@@ -399,9 +400,7 @@ def pr_list(
     provider: str | None = typer.Option(None, "--provider", "-p"),
 ) -> None:
     try:
-        runtime = load_workspace(workspace)
-        name = provider or runtime.config.default_provider
-        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        adapter = load_workspace_provider(workspace, provider)
         pulls = asyncio.run(adapter.list_open_pull_requests(head, base))
     except ItemLookupError as error:
         raise typer.BadParameter(str(error)) from None
@@ -426,9 +425,7 @@ def pr_create(
     except (OSError, UnicodeError):
         raise typer.BadParameter("Could not read the pull request body as UTF-8.", param_hint="--body-file") from None
     try:
-        runtime = load_workspace(workspace)
-        name = provider or runtime.config.default_provider
-        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        adapter = load_workspace_provider(workspace, provider)
         pull = asyncio.run(adapter.create_pull_request(head, base, title, body, draft=draft, execute=execute))
     except ItemLookupError as error:
         raise typer.BadParameter(str(error)) from None
@@ -501,9 +498,7 @@ def close_item(
     execute: bool = typer.Option(False, "--execute", help="Close the item and post any supplied comment."),
 ) -> None:
     try:
-        runtime = load_workspace(workspace)
-        name = provider or runtime.config.default_provider
-        adapter = build_provider(name, runtime.config.providers.get(name, {}), runtime.env)
+        adapter = load_workspace_provider(workspace, provider)
         result = asyncio.run(adapter.close_item(item, reason, comment=comment, execute=execute))
     except ItemLookupError as error:
         raise typer.BadParameter(str(error)) from None
