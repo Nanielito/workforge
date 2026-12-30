@@ -2,6 +2,7 @@ import asyncio
 import json
 import sys
 import warnings
+from collections.abc import Awaitable, Callable
 from getpass import GetPassWarning, getpass
 from hashlib import sha256
 from importlib.resources import files
@@ -26,7 +27,7 @@ from workforge.credentials import CredentialSetupError, save_missing_credentials
 from workforge.models import CreatedItem, DocumentationImpact, ItemStatus, Requirement
 from workforge.output import item_context_path, save_item_context, save_json, save_partial_creation, save_text
 from workforge.output import output_dir_for as _output_dir_for
-from workforge.providers.base import CreationError, DependencyError, ItemLookupError
+from workforge.providers.base import CreationError, DependencyError, ItemLookupError, PlanningProvider
 from workforge.providers.registry import (
     build_provider,
     dependency_preview_note,
@@ -486,7 +487,13 @@ def complete_task(
         True, "--save/--no-save", help="Refresh status.json and agent-context.md after completion."
     ),
 ) -> None:
-    asyncio.run(_complete_task(input_file, workspace, item, task, provider, save))
+    async def complete(adapter: PlanningProvider, target: CreatedItem) -> ItemStatus:
+        try:
+            return await adapter.complete_task(target, task)
+        except ItemLookupError as error:
+            raise typer.BadParameter(str(error)) from None
+
+    asyncio.run(_mutate_saved_item(input_file, workspace, item, provider, save, complete))
 
 
 @app.command(help="Preview closing an item by exact ID, or close it with --execute.")
@@ -522,7 +529,11 @@ def comment_item(
         True, "--save/--no-save", help="Refresh status.json and agent-context.md after commenting."
     ),
 ) -> None:
-    asyncio.run(_comment_item(input_file, workspace, item, text, provider, save))
+    asyncio.run(
+        _mutate_saved_item(
+            input_file, workspace, item, provider, save, lambda adapter, target: adapter.comment_item(target, text)
+        )
+    )
 
 
 @app.command("move-item", help="Change an item's status in the provider.")
@@ -534,7 +545,11 @@ def move_item(
     provider: str | None = typer.Option(None, "--provider", "-p"),
     save: bool = typer.Option(True, "--save/--no-save", help="Refresh status.json and agent-context.md after moving."),
 ) -> None:
-    asyncio.run(_move_item(input_file, workspace, item, status, provider, save))
+    asyncio.run(
+        _mutate_saved_item(
+            input_file, workspace, item, provider, save, lambda adapter, target: adapter.move_item(target, status)
+        )
+    )
 
 
 @app.command("claim-item", help="Assign an item in the provider.")
@@ -548,7 +563,11 @@ def claim_item(
         True, "--save/--no-save", help="Refresh status.json and agent-context.md after assignment."
     ),
 ) -> None:
-    asyncio.run(_claim_item(input_file, workspace, item, assignee, provider, save))
+    asyncio.run(
+        _mutate_saved_item(
+            input_file, workspace, item, provider, save, lambda adapter, target: adapter.claim_item(target, assignee)
+        )
+    )
 
 
 @providers_app.command("test", help="Check provider configuration and access where supported.")
@@ -800,13 +819,13 @@ async def _item_context(
         _report_saved(save_item_context(output_path, status, output))
 
 
-async def _complete_task(
+async def _mutate_saved_item(
     input_file: Path,
     workspace: Path,
     item_ref: str,
-    task_ref: str,
     provider_name: str | None,
     save: bool,
+    mutate: Callable[[PlanningProvider, CreatedItem], Awaitable[ItemStatus]],
 ) -> None:
     runtime = load_workspace(workspace)
     selected_provider = provider_name or runtime.config.default_provider
@@ -814,75 +833,7 @@ async def _complete_task(
     provider = build_provider(selected_provider, provider_config, runtime.env)
     created_items = _load_created_items(runtime.path, input_file, selected_provider)
     item = _find_created_item(created_items, item_ref)
-    try:
-        updated_status = await provider.complete_task(item, task_ref)
-    except ItemLookupError as error:
-        raise typer.BadParameter(str(error)) from None
-
-    _echo_json(updated_status.model_dump())
-
-    if save:
-        await _refresh_saved_context(runtime, input_file, provider_name)
-
-
-async def _comment_item(
-    input_file: Path,
-    workspace: Path,
-    item_ref: str,
-    text: str,
-    provider_name: str | None,
-    save: bool,
-) -> None:
-    runtime = load_workspace(workspace)
-    selected_provider = provider_name or runtime.config.default_provider
-    provider_config = runtime.config.providers.get(selected_provider, {})
-    provider = build_provider(selected_provider, provider_config, runtime.env)
-    created_items = _load_created_items(runtime.path, input_file, selected_provider)
-    item = _find_created_item(created_items, item_ref)
-    updated_status = await provider.comment_item(item, text)
-
-    _echo_json(updated_status.model_dump())
-
-    if save:
-        await _refresh_saved_context(runtime, input_file, provider_name)
-
-
-async def _move_item(
-    input_file: Path,
-    workspace: Path,
-    item_ref: str,
-    status_ref: str,
-    provider_name: str | None,
-    save: bool,
-) -> None:
-    runtime = load_workspace(workspace)
-    selected_provider = provider_name or runtime.config.default_provider
-    provider_config = runtime.config.providers.get(selected_provider, {})
-    provider = build_provider(selected_provider, provider_config, runtime.env)
-    created_items = _load_created_items(runtime.path, input_file, selected_provider)
-    item = _find_created_item(created_items, item_ref)
-    updated_status = await provider.move_item(item, status_ref)
-
-    _echo_json(updated_status.model_dump())
-
-    if save:
-        await _refresh_saved_context(runtime, input_file, provider_name)
-
-
-async def _claim_item(
-    input_file: Path,
-    workspace: Path,
-    item_ref: str,
-    assignee_ref: str,
-    provider_name: str | None,
-    save: bool,
-) -> None:
-    runtime = load_workspace(workspace)
-    selected_provider = provider_name or runtime.config.default_provider
-    provider_config = runtime.config.providers.get(selected_provider, {})
-    provider = build_provider(selected_provider, provider_config, runtime.env)
-    item = _find_created_item(_load_created_items(runtime.path, input_file, selected_provider), item_ref)
-    updated_status = await provider.claim_item(item, assignee_ref)
+    updated_status = await mutate(provider, item)
 
     _echo_json(updated_status.model_dump())
     if save:
