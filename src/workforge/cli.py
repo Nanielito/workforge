@@ -831,9 +831,21 @@ async def _mutate_saved_item(
     selected_provider = provider_name or runtime.config.default_provider
     provider_config = runtime.config.providers.get(selected_provider, {})
     provider = build_provider(selected_provider, provider_config, runtime.env)
-    created_items = _load_created_items(runtime.path, input_file, selected_provider)
-    item = _find_created_item(created_items, item_ref)
-    updated_status = await mutate(provider, item)
+    try:
+        created_items = _load_created_items(runtime.path, input_file, selected_provider)
+    except (OSError, ValueError):
+        typer.echo("Cannot read items.json. Check the saved source and mapping.", err=True)
+        raise typer.Exit(1) from None
+    try:
+        item = _find_created_item(created_items, item_ref)
+    except ValueError:
+        typer.echo("No unique item matched. Check --item and use an exact item ID.", err=True)
+        raise typer.Exit(1) from None
+    try:
+        updated_status = await mutate(provider, item)
+    except (httpx.HTTPError, RuntimeError, ValueError):
+        typer.echo("Update not confirmed. Check the remote item before retrying.", err=True)
+        raise typer.Exit(1) from None
 
     _echo_json(updated_status.model_dump())
     if save:
@@ -876,7 +888,15 @@ def _load_created_items(workspace_path: Path, input_file: Path, provider_name: s
         raise FileNotFoundError(f"Created items output not found: {items_path}")
 
     raw_items = json.loads(items_path.read_text())
-    return [CreatedItem.model_validate(item) for item in raw_items if item.get("provider") == provider_name]
+    if not isinstance(raw_items, list):
+        raise ValueError("Expected a list in items.json")
+    items = []
+    for item in raw_items:
+        if not isinstance(item, dict) or not isinstance(item.get("provider"), str):
+            raise ValueError("Invalid entry in items.json")
+        if item["provider"] == provider_name:
+            items.append(CreatedItem.model_validate(item))
+    return items
 
 
 def _find_created_item(items: list[CreatedItem], item_ref: str) -> CreatedItem:

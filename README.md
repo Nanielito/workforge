@@ -438,6 +438,11 @@ the same provider you used for discovery. Without a matching source
 requirement, generated context can show the recorded suggestions, while the
 **Technical References** section is absent.
 
+For `complete-task`, `comment-item`, `move-item` and `claim-item`, check the saved
+`items.json` and use an exact item ID if local lookup fails. If WorkForge cannot
+confirm an update, check the remote item before retrying to avoid duplicate
+changes. WorkForge skips the local refresh and does not retry automatically.
+
 Mark a provider checklist task as complete:
 
 ```bash
