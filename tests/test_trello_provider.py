@@ -376,8 +376,24 @@ def test_discover_items_filters_member_list_and_label() -> None:
                 {
                     "id": "card-1",
                     "name": "Matching card",
+                    "shortUrl": "https://trello.com/c/abc",
+                    "url": "https://trello.com/c/abc/1-matching",
                     "closed": False,
                     "idLabels": ["label-feature"],
+                    "idMembers": ["member-1"],
+                    "idList": "list-doing",
+                },
+                {
+                    "id": "closed",
+                    "name": "Archived",
+                    "closed": True,
+                    "idLabels": ["label-feature"],
+                    "idMembers": ["member-1"],
+                    "idList": "list-doing",
+                },
+                {
+                    "id": "unlabeled",
+                    "name": "No label",
                     "idMembers": ["member-1"],
                     "idList": "list-doing",
                 },
@@ -413,6 +429,7 @@ def test_discover_items_filters_member_list_and_label() -> None:
     items = asyncio.run(provider.discover_items("feature", "@nanielito", "doing"))
 
     assert [item.id for item in items] == ["card-1"]
+    assert items[0].url == "https://trello.com/c/abc"
 
 
 def test_claim_item_assigns_authenticated_member() -> None:
@@ -451,6 +468,7 @@ def test_discover_items_resolves_me() -> None:
                 {
                     "id": "card-1",
                     "name": "My card",
+                    "url": "https://trello.com/c/xyz/1-my-card",
                     "closed": False,
                     "idMembers": ["member-1"],
                     "idList": "list-todo",
@@ -467,6 +485,7 @@ def test_discover_items_resolves_me() -> None:
     items = asyncio.run(provider.discover_items(assignee_ref="@me"))
 
     assert [item.id for item in items] == ["card-1"]
+    assert items[0].url == "https://trello.com/c/xyz/1-my-card"
 
 
 def test_task_statuses_from_checklists_preserves_check_item_ids() -> None:

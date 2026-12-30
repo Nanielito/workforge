@@ -799,3 +799,58 @@ def test_github_discovery_rejects_invalid_page(tmp_path, monkeypatch, page, late
         assert mapping.read_bytes() == b"[]\r\n"
     else:
         assert not mapping.exists()
+
+
+def _run_trello_discovery(tmp_path, monkeypatch, cards):
+    (tmp_path / "workforge.yaml").write_text("name: discovery\n")
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/1/lists/list":
+            return httpx.Response(200, json={"idBoard": "board"})
+        assert request.url.path == "/1/boards/board/cards"
+        return httpx.Response(200, content=json.dumps(cards))
+
+    provider = TrelloProvider(
+        {"list_id": "list"},
+        {"TRELLO_API_KEY": "example-key", "TRELLO_API_TOKEN": "example-token"},
+        transport=httpx.MockTransport(respond),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    return CliRunner().invoke(app, ["discover", "-w", str(tmp_path), "-p", "trello", "--save"])
+
+
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize(
+    "cards",
+    [
+        {},
+        None,
+        [None],
+        ["private"],
+        [{"id": " ", "name": "private"}],
+        [{"id": "1", "name": 42}],
+        [{"id": "1", "name": "private"}, {"name": "missing id"}],
+        [{"id": "1", "name": "private"}, {"id": "2", "closed": True}],
+    ],
+)
+def test_trello_discovery_rejects_invalid_cards(tmp_path, monkeypatch, cards, existing):
+    mapping = tmp_path / "output/discovered/items.json"
+    if existing:
+        mapping.parent.mkdir(parents=True)
+        mapping.write_bytes(b'[{"id":"previous"}]\n')
+
+    result = _run_trello_discovery(tmp_path, monkeypatch, cards)
+    assert result.exit_code == 1
+    assert not result.stdout
+    assert result.stderr == "Discovery failed. Check your connection, workspace configuration and provider access.\n"
+    if existing:
+        assert mapping.read_bytes() == b'[{"id":"previous"}]\n'
+    else:
+        assert not mapping.exists()
+
+
+def test_trello_discovery_saves_valid_empty_result(tmp_path, monkeypatch):
+    result = _run_trello_discovery(tmp_path, monkeypatch, [])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout.splitlines()[0]) == []
+    assert json.loads((tmp_path / "output/discovered/items.json").read_text()) == []
