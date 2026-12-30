@@ -116,6 +116,28 @@ Give the agent a requirements file or saved item set and its workspace.
 It explains which items can start, which are waiting on prerequisites, and
 where independent work could use separate worktrees.
 
+## Coordinate delivery
+
+Install [orchestrate-workforge-items](../skills/orchestrate-workforge-items/SKILL.md)
+with `npx skills add nanielito/workforge --skill orchestrate-workforge-items -a codex`.
+Keep the planning, implementation, handoff, review and retrospective skills available.
+
+> Use $orchestrate-workforge-items for A through D in the saved release.md
+> source in workspaces/demo. Run sequentially. Ask before starting workers.
+
+For example, suppose the saved mapping links A–D to open items 11–14. Live
+evidence shows A and B ready, C awaiting delivery of A, and D referring to
+an unmapped prerequisite X. Run A then B, or authorize separate workers for
+A and B using the [Orca guide](../skills/orchestrate-workforge-items/references/orca.md).
+If both change the same output contract, serialize them even in worker mode.
+In either mode a failed A check leaves C blocked. After verified delivery of A,
+reassess C. D still needs evidence for X.
+
+As each item passes verification, the coordinator summarizes changes and
+checks, then offers to commit, push and open a PR, stop after commit or push,
+show the diff first, or defer. You can authorize several named items together.
+Merge requires separate approval.
+
 ## Implement a tracked item
 
 Install the [`implement-workforge-item` skill](../skills/implement-workforge-item/SKILL.md)
