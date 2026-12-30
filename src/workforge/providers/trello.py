@@ -396,7 +396,17 @@ class TrelloProvider(PlanningProvider):
             params={"fields": "id,name,closed,shortUrl,url,idLabels,labels,idMembers,idList"},
         )
         response.raise_for_status()
-        return response.json()
+        cards = response.json()
+        if not isinstance(cards, list):
+            raise ValueError("Invalid Trello board cards response")
+        for card in cards:
+            if not isinstance(card, dict):
+                raise ValueError("Invalid Trello card")
+            for field in ("id", "name"):
+                value = card.get(field)
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"Invalid Trello card {field}")
+        return cards
 
     async def _resolve_member_id(self, client: httpx.AsyncClient, board_id: str, member_ref: str) -> str:
         if member_ref.casefold() == "@me":
