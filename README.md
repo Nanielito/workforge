@@ -443,6 +443,21 @@ For `complete-task`, `comment-item`, `move-item` and `claim-item`, check the sav
 confirm an update, check the remote item before retrying to avoid duplicate
 changes. WorkForge skips the local refresh and does not retry automatically.
 
+If WorkForge confirms the update but reports an incomplete local refresh,
+**do not repeat the update**. The confirmation JSON remains on stdout. Each
+`Saved` line identifies a file that was replaced successfully. After resolving
+the connection or file access problem, use the original source, workspace and
+provider to refresh the files. If `status.json` was saved, run only the second
+command.
+
+```bash
+workforge status discovered -w .workforge -p github --save
+workforge agent-context discovered -w .workforge -p github --save
+```
+
+Both commands read remote state without modifying it. Use `--no-save` on the
+original mutation to skip the automatic refresh.
+
 Mark a provider checklist task as complete:
 
 ```bash

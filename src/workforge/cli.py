@@ -857,14 +857,24 @@ async def _refresh_saved_context(
     input_file: Path,
     provider_name: str | None,
 ) -> None:
-    statuses = await _load_item_statuses(runtime, input_file, provider_name)
-    status_output = [status.model_dump() for status in statuses]
-    _report_saved(save_json(runtime.path, input_file, "status.json", status_output))
-    references = _load_technical_references(runtime, input_file, provider_name)
-    impacts = _load_documentation_impacts(runtime.path, input_file)
-    _report_saved(
-        save_text(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses, references, impacts))
-    )
+    recovery = "status --save then agent-context --save"
+    try:
+        statuses = await _load_item_statuses(runtime, input_file, provider_name)
+        status_output = [status.model_dump() for status in statuses]
+        _report_saved(save_json(runtime.path, input_file, "status.json", status_output))
+        recovery = "agent-context --save"
+        references = _load_technical_references(runtime, input_file, provider_name)
+        impacts = _load_documentation_impacts(runtime.path, input_file)
+        _report_saved(
+            save_text(runtime.path, input_file, "agent-context.md", _build_agent_context(statuses, references, impacts))
+        )
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError, typer.BadParameter):
+        typer.echo(
+            "Update confirmed. Local refresh incomplete. Do not repeat the update. "
+            f"Run {recovery} with the same source, workspace and provider.",
+            err=True,
+        )
+        raise typer.Exit(1) from None
 
 
 async def _load_item_statuses(

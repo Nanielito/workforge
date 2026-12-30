@@ -11,7 +11,6 @@ from rich.text import Text
 from typer.testing import CliRunner
 
 from workforge.cli import _output_ref_for, app
-from workforge.config import write_local_file
 from workforge.models import CreatedItem, ItemStatus
 from workforge.output import output_dir_for, save_json
 from workforge.providers.base import DependencyError, PlanningProvider
@@ -666,6 +665,7 @@ def test_status_reads_legacy_dotted_discovery_name(tmp_path, monkeypatch, source
         "rejected",
         "lost",
         "refresh-error",
+        "status-error",
         "save-error",
     ],
 )
@@ -720,14 +720,16 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
         operation.side_effect = httpx.ReadTimeout("private request details")
     if scenario == "refresh-error":
         provider.get_item_status.side_effect = RuntimeError("refresh failed")
-    if scenario == "save-error":
+    if scenario in {"status-error", "save-error"}:
+        replace = Path.replace
+        failed_path = status if scenario == "status-error" else context
 
-        def fail_context(path, content):
-            if path == context:
-                raise OSError("context write failed")
-            write_local_file(path, content)
+        def fail_replace(source, destination):
+            if destination == failed_path:
+                raise OSError("private write details")
+            return replace(source, destination)
 
-        monkeypatch.setattr("workforge.output.write_local_file", fail_context)
+        monkeypatch.setattr(Path, "replace", fail_replace)
 
     ref = {"missing": "unknown", "ambiguous": "Fix"}.get(scenario, "2")
     args = [command, "demo", "-w", str(tmp_path), "--item", ref]
@@ -756,21 +758,45 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
         if scenario in {"provider-error", "rejected", "lost"}:
             assert isinstance(result.exception, SystemExit)
             assert result.stderr == "Update not confirmed. Check the remote item before retrying.\n"
-        else:
+        elif scenario not in {"refresh-error", "status-error", "save-error"}:
             assert not result.stderr
-    if scenario == "refresh-error":
-        assert isinstance(result.exception, RuntimeError)
-    if scenario == "save-error":
-        assert isinstance(result.exception, OSError)
 
     mutation = getattr(call, method)(target, value)
     confirmed_json = json.dumps(confirmed.model_dump(), indent=2) + "\n"
-    if scenario not in {"default", "explicit", "save-error"}:
-        if scenario == "refresh-error":
-            assert provider.mock_calls == [mutation, call.get_item_status(other)]
-        elif scenario in {"provider-error", "rejected", "lost", "no-save"}:
+    if scenario in {"refresh-error", "status-error", "save-error"}:
+        assert isinstance(result.exception, SystemExit)
+        status_saved = scenario == "save-error"
+        recovery = ["agent-context"] if status_saved else ["status", "agent-context"]
+        commands = " then ".join(f"{cmd} --save" for cmd in recovery)
+        assert result.stderr == (
+            "Update confirmed. Local refresh incomplete. Do not repeat the update. "
+            f"Run {commands} with the same source, workspace and provider.\n"
+        )
+        assert result.stdout == confirmed_json + (f"Saved {status}\n" if status_saved else "")
+        assert context.read_bytes() == b"Previous\n"
+        if status_saved:
+            assert json.loads(status.read_text()) == [item.model_dump() for item in refreshed]
+        else:
+            assert status.read_bytes() == b"[]\n"
+        reads = [call.get_item_status(other), call.get_item_status(target)]
+        initial_reads = reads[:1] if scenario == "refresh-error" else reads
+        assert provider.mock_calls == [mutation, *initial_reads]
+
+        if scenario != "refresh-error":
+            monkeypatch.setattr(Path, "replace", replace)
+        for cmd in recovery:
+            provider.get_item_status.side_effect = refreshed
+            recovered = CliRunner().invoke(app, [cmd, "demo", "-w", str(tmp_path), "-p", name, "--save"])
+            assert recovered.exit_code == 0, recovered.exception
+        assert provider.mock_calls == [mutation, *initial_reads, *(reads * len(recovery))]
+        assert json.loads(status.read_text()) == [item.model_dump() for item in refreshed]
+        assert "## Updated\n\nProvider: github\nItem ID: 2" in context.read_text()
+        return
+
+    if scenario not in {"default", "explicit"}:
+        if scenario in {"provider-error", "rejected", "lost", "no-save"}:
             assert provider.mock_calls == [mutation]
-        assert result.stdout == (confirmed_json if scenario in {"refresh-error", "no-save"} else "")
+        assert result.stdout == (confirmed_json if scenario == "no-save" else "")
         assert status.read_text() == "[]\n"
         assert context.read_text() == "Previous\n"
         return
@@ -778,11 +804,6 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
     assert provider.mock_calls == [mutation, call.get_item_status(other), call.get_item_status(target)]
     assert json.loads(status.read_text()) == [item.model_dump() for item in refreshed]
     stdout = confirmed_json + f"Saved {status}\n"
-    if scenario == "save-error":
-        assert result.stdout == stdout
-        assert context.read_text() == "Previous\n"
-        return
-
     assert result.stdout == stdout + f"Saved {context}\n"
     markdown = context.read_text()
     assert markdown.startswith("# WorkForge Agent Context\n")
