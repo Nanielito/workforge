@@ -245,6 +245,11 @@ workforge update workspaces/trello-example/inbox/sample-requirements.md --worksp
 
 Tasks that keep the same title retain their completion state. Other provider fields are left unchanged.
 
+Keep at most one `## Tasks` section in each GitHub issue. If multiple sections
+exist, status, preview-update, complete-task and update --execute report an
+error. Merge the lists under one heading in GitHub before retrying. WorkForge
+does not patch the ambiguous issue.
+
 For GitHub issues, headings and checkboxes inside backtick or tilde fences
 are examples. WorkForge ignores them when reading and completing tasks.
 Updates preserve fenced text and place examples from inside the managed
