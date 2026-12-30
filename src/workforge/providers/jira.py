@@ -31,8 +31,8 @@ class JiraProvider(PlanningProvider):
         self.transport = transport
 
     async def check(self) -> ProviderCheck:
-        if error := self._configuration_error():
-            return ProviderCheck(provider=self.name, ok=False, message=error)
+        if config_error := self._configuration_error():
+            return ProviderCheck(provider=self.name, ok=False, message=config_error)
 
         try:
             async with httpx.AsyncClient(
@@ -94,8 +94,8 @@ class JiraProvider(PlanningProvider):
         return message
 
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
-        if error := self._configuration_error():
-            raise CreationError(error)
+        if config_error := self._configuration_error():
+            raise CreationError(config_error)
 
         fields: dict[str, Any] = {
             "project": {"key": self.project_key},
@@ -128,8 +128,8 @@ class JiraProvider(PlanningProvider):
         )
 
     async def add_dependency(self, item: CreatedItem, prerequisite: CreatedItem) -> None:
-        if error := self._configuration_error():
-            raise DependencyError(error)
+        if config_error := self._configuration_error():
+            raise DependencyError(config_error)
         if any(ref.provider != self.name or not ref.id.strip() for ref in (item, prerequisite)):
             raise DependencyError("Jira dependencies require two Jira issue keys.")
         name, label = self.dependency_link_type, self.dependency_blocked_by
@@ -190,8 +190,8 @@ class JiraProvider(PlanningProvider):
         return str(version_id)
 
     async def get_item_status(self, item: CreatedItem) -> ItemStatus:
-        if error := self._configuration_error():
-            raise RuntimeError(error)
+        if config_error := self._configuration_error():
+            raise RuntimeError(config_error)
 
         try:
             async with httpx.AsyncClient(
@@ -207,8 +207,8 @@ class JiraProvider(PlanningProvider):
         return self._item_status_from_issue(issue, item)
 
     async def update_requirement_tasks(self, item: CreatedItem, requirement: Requirement) -> ItemStatus:
-        if error := self._configuration_error():
-            raise RuntimeError(error)
+        if config_error := self._configuration_error():
+            raise RuntimeError(config_error)
 
         try:
             async with httpx.AsyncClient(
@@ -232,8 +232,8 @@ class JiraProvider(PlanningProvider):
         return self._item_status_from_issue(issue, item)
 
     async def complete_task(self, item: CreatedItem, task_ref: str) -> ItemStatus:
-        if error := self._configuration_error():
-            raise RuntimeError(error)
+        if config_error := self._configuration_error():
+            raise RuntimeError(config_error)
 
         try:
             async with httpx.AsyncClient(
@@ -262,7 +262,10 @@ class JiraProvider(PlanningProvider):
             params={"fields": "summary,status,description"},
         )
         response.raise_for_status()
-        return response.json()
+        issue = response.json()
+        if not isinstance(issue, dict) or not isinstance(issue.get("fields"), dict):
+            raise ValueError("Invalid Jira issue response")
+        return issue
 
     def _item_status_from_issue(self, issue: dict[str, Any], item: CreatedItem) -> ItemStatus:
         fields = issue.get("fields", {})
@@ -277,8 +280,8 @@ class JiraProvider(PlanningProvider):
         )
 
     async def comment_item(self, item: CreatedItem, text: str) -> ItemStatus:
-        if error := self._configuration_error():
-            raise RuntimeError(error)
+        if config_error := self._configuration_error():
+            raise RuntimeError(config_error)
         if not text.strip():
             raise ValueError("Comment text cannot be empty.")
 
@@ -300,8 +303,8 @@ class JiraProvider(PlanningProvider):
         return await self.get_item_status(item)
 
     async def move_item(self, item: CreatedItem, status_ref: str) -> ItemStatus:
-        if error := self._configuration_error():
-            raise RuntimeError(error)
+        if config_error := self._configuration_error():
+            raise RuntimeError(config_error)
 
         try:
             async with httpx.AsyncClient(
@@ -325,8 +328,8 @@ class JiraProvider(PlanningProvider):
         return await self.get_item_status(item)
 
     async def claim_item(self, item: CreatedItem, assignee_ref: str = "@me") -> ItemStatus:
-        if error := self._configuration_error():
-            raise RuntimeError(error)
+        if config_error := self._configuration_error():
+            raise RuntimeError(config_error)
 
         try:
             async with httpx.AsyncClient(
@@ -376,8 +379,8 @@ class JiraProvider(PlanningProvider):
         assignee_ref: str | None = None,
         status_ref: str | None = None,
     ) -> list[CreatedItem]:
-        if error := self._configuration_error():
-            raise RuntimeError(error)
+        if config_error := self._configuration_error():
+            raise RuntimeError(config_error)
 
         jql = self._discovery_jql(label_ref, assignee_ref, status_ref)
         discovered: list[CreatedItem] = []
