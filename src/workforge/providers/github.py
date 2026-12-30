@@ -1,5 +1,5 @@
 import re
-from typing import Any
+from typing import Any, Literal, TypeGuard
 
 import httpx
 
@@ -114,6 +114,16 @@ query($owner: String!, $project: Int!, $cursor: String) {
 """
 
 
+def _object(value: object) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError("Invalid GitHub response object.")
+    return value
+
+
+def _valid_reason(reason: str) -> TypeGuard[Literal["completed", "not_planned"]]:
+    return reason in ("completed", "not_planned")
+
+
 class GitHubProvider(PlanningProvider):
     name = "github"
     supports_dependencies = True
@@ -139,33 +149,19 @@ class GitHubProvider(PlanningProvider):
 
         try:
             async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
-                response = await client.post(
-                    "https://api.github.com/graphql",
-                    headers={"Authorization": f"Bearer {self.token}"},
-                    json={
-                        "query": _CHECK_QUERY,
-                        "variables": {
-                            "owner": self.owner,
-                            "repository": self.repository,
-                            "project": self.project_number,
-                        },
-                    },
+                payload = await self._graphql(
+                    client,
+                    _CHECK_QUERY,
+                    {"owner": self.owner, "repository": self.repository, "project": self.project_number},
                 )
-                response.raise_for_status()
-                payload = response.json()
+        except RuntimeError as error:
+            return ProviderCheck(provider=self.name, ok=False, message=self._safe_message(error))
         except (httpx.HTTPError, ValueError) as error:
             return ProviderCheck(
                 provider=self.name, ok=False, message=f"GitHub request failed: {self._safe_message(error)}"
             )
 
-        if errors := payload.get("errors"):
-            return ProviderCheck(
-                provider=self.name,
-                ok=False,
-                message=self._safe_message(errors[0].get("message", "GitHub GraphQL error.")),
-            )
-
-        owner = payload.get("data", {}).get("user")
+        owner = payload.get("user")
         if not owner:
             return ProviderCheck(
                 provider=self.name, ok=False, message=f"GitHub user not found or inaccessible: {self.owner}"
@@ -183,10 +179,19 @@ class GitHubProvider(PlanningProvider):
                 message=f"GitHub Project v2 not found or inaccessible: {self.project_number}",
             )
 
+        repository = owner["repository"]
+        project = owner["projectV2"]
+        if (
+            not isinstance(repository, dict)
+            or not isinstance(repository.get("nameWithOwner"), str)
+            or not isinstance(project, dict)
+            or not isinstance(project.get("title"), str)
+        ):
+            return ProviderCheck(provider=self.name, ok=False, message="Invalid GitHub project response.")
         return ProviderCheck(
             provider=self.name,
             ok=True,
-            message=f"GitHub access verified for {owner['repository']['nameWithOwner']} and project {owner['projectV2']['title']}.",
+            message=f"GitHub access verified for {repository['nameWithOwner']} and project {project['title']}.",
         )
 
     async def create_requirement(self, requirement: Requirement) -> CreatedItem:
@@ -234,7 +239,7 @@ class GitHubProvider(PlanningProvider):
         try:
             async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
                 blocker = await self._get_issue(client, prerequisite.id)
-                issue_id = blocker.get("id") if isinstance(blocker, dict) else None
+                issue_id = blocker.get("id")
                 if type(issue_id) is not int or issue_id < 1:
                     raise DependencyError("GitHub did not return a valid prerequisite issue ID.")
                 url = f"https://api.github.com/repos/{self.owner}/{self.repository}/issues/{item.id}/dependencies/blocked_by"
@@ -317,11 +322,14 @@ class GitHubProvider(PlanningProvider):
             _PROJECT_QUERY,
             {"owner": self.owner, "project": self.project_number},
         )
-        owner = payload.get("data", {}).get("user") or {}
+        owner = payload.get("user") or {}
         project = owner.get("projectV2")
         if not project:
             raise RuntimeError(f"GitHub Project v2 not found or inaccessible: {self.project_number}")
-        return project["id"]
+        project_id = _object(project).get("id")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("Invalid GitHub project ID.")
+        return project_id
 
     async def _add_issue_to_project(self, client: httpx.AsyncClient, project_id: str, issue_id: str) -> None:
         await self._graphql(
@@ -337,10 +345,24 @@ class GitHubProvider(PlanningProvider):
             json={"query": query, "variables": variables},
         )
         response.raise_for_status()
-        payload = response.json()
-        if errors := payload.get("errors"):
-            raise RuntimeError(self._safe_message(errors[0].get("message", "GitHub GraphQL error.")))
-        return payload
+        payload = _object(response.json())
+        errors = payload.get("errors", [])
+        if not isinstance(errors, list):
+            raise ValueError("Invalid GitHub GraphQL errors.")
+        if errors:
+            if not isinstance(errors[0], dict):
+                raise ValueError("Invalid GitHub GraphQL errors.")
+            message = errors[0].get("message")
+            if not isinstance(message, str):
+                raise ValueError("Invalid GitHub GraphQL error message.")
+            raise RuntimeError(self._safe_message(message))
+        data = _object(payload.get("data"))
+        for key in ("user", "viewer", "repository"):
+            if data.get(key) is not None:
+                _object(data[key])
+        if data.get("user") and data["user"].get("projectV2") is not None:
+            _object(data["user"]["projectV2"])
+        return data
 
     async def get_item_status(self, item: CreatedItem) -> ItemStatus:
         self._require_configuration()
@@ -358,7 +380,7 @@ class GitHubProvider(PlanningProvider):
         try:
             async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
                 issue = await self._get_issue(client, item_id)
-            if not isinstance(issue, dict) or str(issue.get("number")) != item_id:
+            if str(issue.get("number")) != item_id:
                 raise ValueError("Invalid issue number in response")
             if "pull_request" in issue:
                 raise ItemLookupError("That GitHub number refers to a pull request. Provide an issue number.")
@@ -456,7 +478,7 @@ class GitHubProvider(PlanningProvider):
         params = {"state": "open", "head": f"{self.owner}:{head}", "per_page": "100"}
         if base is not None:
             params["base"] = base
-        pulls = []
+        pulls: list[PullRequestSummary] = []
         page = 1
         try:
             async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
@@ -609,14 +631,15 @@ class GitHubProvider(PlanningProvider):
     async def compare_task_update(self, item: CreatedItem, requirement: Requirement) -> TaskUpdateComparison:
         if error := self._configuration_error():
             raise ItemLookupError(error)
+        assert isinstance(self.project_number, int)  # Validated by _configuration_error.
         if not re.fullmatch(r"[1-9][0-9]*", item.id):
             raise ItemLookupError("The saved GitHub issue number is invalid. Check the saved item mapping.")
 
         try:
             async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
                 issue = await self._get_issue(client, item.id)
-        except httpx.HTTPStatusError as error:
-            code = error.response.status_code
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
             raise ItemLookupError(
                 f"GitHub issue #{item.id} lookup failed (HTTP {code}). Check issue and token access."
             ) from None
@@ -626,8 +649,7 @@ class GitHubProvider(PlanningProvider):
             raise ItemLookupError("GitHub returned invalid issue data.") from None
 
         if (
-            not isinstance(issue, dict)
-            or str(issue.get("number")) != item.id
+            str(issue.get("number")) != item.id
             or "pull_request" in issue
             or issue.get("state") not in ("open", "closed")
             or (issue.get("body") is not None and not isinstance(issue["body"], str))
@@ -678,7 +700,7 @@ class GitHubProvider(PlanningProvider):
         comment: str | None = None,
         execute: bool = False,
     ) -> ItemClosure:
-        if reason not in ("completed", "not_planned"):
+        if not _valid_reason(reason):
             raise ItemLookupError("Use completed or not_planned as the closure reason.")
         if comment is not None and not comment.strip():
             raise ItemLookupError("Comment text cannot be empty.")
@@ -787,8 +809,8 @@ class GitHubProvider(PlanningProvider):
                     _PROJECT_ITEMS_QUERY,
                     {"owner": self.owner, "project": self.project_number, "cursor": cursor},
                 )
-                project = (payload.get("data", {}).get("user") or {}).get("projectV2") or {}
-                viewer_login = payload.get("data", {}).get("viewer", {}).get("login", "")
+                project = (payload.get("user") or {}).get("projectV2") or {}
+                viewer_login = (payload.get("viewer") or {}).get("login", "")
                 items = project.get("items")
                 if not isinstance(items, dict):
                     raise ValueError(f"GitHub Project v2 not found: {self.project_number}")
@@ -877,7 +899,7 @@ class GitHubProvider(PlanningProvider):
             headers=self._rest_headers(),
         )
         response.raise_for_status()
-        return response.json()
+        return _object(response.json())
 
     async def _get_status_context(
         self,
@@ -895,7 +917,7 @@ class GitHubProvider(PlanningProvider):
                 "issue": int(item.id),
             },
         )
-        project = (payload.get("data", {}).get("user") or {}).get("projectV2") or {}
+        project = (payload.get("user") or {}).get("projectV2") or {}
         project_id = project.get("id")
         if not project_id:
             raise ValueError(f"GitHub Project v2 not found: {self.project_number}")
@@ -919,7 +941,7 @@ class GitHubProvider(PlanningProvider):
         if not option:
             raise ValueError(f"GitHub Project status option not found: {option_name}")
 
-        issue = (payload.get("data", {}).get("repository") or {}).get("issue") or {}
+        issue = (payload.get("repository") or {}).get("issue") or {}
         project_items = issue.get("projectItems", {}).get("nodes", [])
         project_item = next(
             (project_item for project_item in project_items if project_item.get("project", {}).get("id") == project_id),
@@ -947,7 +969,10 @@ class GitHubProvider(PlanningProvider):
             json={"body": body},
         )
         response.raise_for_status()
-        return response.json()
+        issue = _object(response.json())
+        if str(issue.get("number")) != issue_number or not isinstance(issue.get("body"), str):
+            raise ValueError("Invalid GitHub issue update response.")
+        return issue
 
     async def _comment_issue(self, client: httpx.AsyncClient, issue_number: str, text: str) -> None:
         response = await client.post(

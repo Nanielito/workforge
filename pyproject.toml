@@ -79,6 +79,7 @@ files = [
     "src/workforge/models.py",
     "src/workforge/output.py",
     "src/workforge/providers/base.py",
+    "src/workforge/providers/github.py",
     "src/workforge/providers/github_markdown.py",
     "src/workforge/providers/jira.py",
     "src/workforge/providers/trello.py",

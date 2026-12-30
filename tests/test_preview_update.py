@@ -8,7 +8,7 @@ from workforge.cli import app
 from workforge.providers.github import GitHubProvider
 
 
-@pytest.mark.parametrize("mode", ["unchanged", "changed", "forbidden", "unmatched"])
+@pytest.mark.parametrize("mode", ["unchanged", "changed", "forbidden", "malformed", "unmatched"])
 def test_preview_update_is_read_only_and_returns_json(tmp_path, monkeypatch, mode):
     (tmp_path / "workforge.yaml").write_text(
         "name: sample\ndefault_provider: github\nproviders:\n"
@@ -29,6 +29,8 @@ def test_preview_update_is_read_only_and_returns_json(tmp_path, monkeypatch, mod
         requests.append(request.method)
         assert request.method == "GET"
         assert request.url.path == "/repos/example/studio/issues/63"
+        if mode == "malformed":
+            return httpx.Response(200, json=["Private response fixture-value"])
         if mode == "forbidden":
             return httpx.Response(403, json={"message": "Private response fixture-value"})
         return httpx.Response(
@@ -50,9 +52,9 @@ def test_preview_update_is_read_only_and_returns_json(tmp_path, monkeypatch, mod
     assert requests == ([] if mode == "unmatched" else ["GET"])
     assert (source.read_bytes(), mapping.read_bytes()) == before
     assert list(mapping.parent.iterdir()) == [mapping]
-    if mode in {"forbidden", "unmatched"}:
+    if mode in {"forbidden", "malformed", "unmatched"}:
         assert result.exit_code == 1
-        assert payload["error"]["step"] == ("read" if mode == "forbidden" else "resolve")
+        assert payload["error"]["step"] == ("resolve" if mode == "unmatched" else "read")
         assert "Private response" not in result.output
         assert "fixture-value" not in result.output
         return

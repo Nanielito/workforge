@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from workforge.models import CreatedItem, Requirement, WorkTask
-from workforge.providers.base import DependencyError
+from workforge.providers.base import DependencyError, ItemLookupError
 from workforge.providers.github import GitHubProvider
 from workforge.providers.github_markdown import (
     _build_issue_body,
@@ -92,12 +92,13 @@ def test_check_rejects_missing_configuration() -> None:
     assert "providers.github.project_number" in result.message
 
 
-def test_invalid_project_number_is_rejected_before_request() -> None:
+@pytest.mark.parametrize("number", [0, -1, True, "1"])
+def test_invalid_project_number_is_rejected_before_request(number) -> None:
     def fail_if_called(request: httpx.Request) -> httpx.Response:
         raise AssertionError(f"Unexpected request: {request.url}")
 
     provider = GitHubProvider(
-        {"owner": "owner", "repository": "workforge", "project_number": 0},
+        {"owner": "owner", "repository": "workforge", "project_number": number},
         {"GITHUB_TOKEN": "token"},
         transport=httpx.MockTransport(fail_if_called),
     )
@@ -108,6 +109,12 @@ def test_invalid_project_number_is_rejected_before_request() -> None:
     assert result.message == "providers.github.project_number must be a positive integer."
     with pytest.raises(RuntimeError, match="positive integer"):
         asyncio.run(provider.discover_items())
+    with pytest.raises(ItemLookupError, match="positive integer"):
+        asyncio.run(
+            provider.compare_task_update(
+                CreatedItem(provider="github", id="1", title="Demo"), Requirement(title="Demo")
+            )
+        )
 
 
 def test_graphql_errors_redact_token() -> None:
@@ -668,3 +675,61 @@ def test_discovery_empty_pages_and_cursor_cycles(cursors):
         return
     with pytest.raises(ValueError, match="Invalid GitHub Project cursor"):
         asyncio.run(provider.discover_items())
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        ["private"],
+        {"errors": "private"},
+        {"errors": [None]},
+        {"errors": [{"message": ["private"]}]},
+        {"data": None},
+        {"data": {"user": ["private"]}},
+        {"data": {"user": {"repository": {"nameWithOwner": "owner/workforge"}, "projectV2": {"title": ["private"]}}}},
+    ],
+)
+def test_check_rejects_malformed_graphql(payload):
+    provider = GitHubProvider(
+        {"owner": "owner", "repository": "workforge", "project_number": 1},
+        {"GITHUB_TOKEN": "token"},
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload)),
+    )
+    result = asyncio.run(provider.check())
+    assert not result.ok
+    assert "private" not in result.message
+
+
+@pytest.mark.parametrize("project_id", [None, " ", 42])
+def test_invalid_project_id_prevents_issue_creation(project_id):
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/graphql"
+        assert "mutation" not in json.loads(request.content)["query"]
+        return httpx.Response(200, json={"data": {"user": {"projectV2": {"id": project_id}}}})
+
+    provider = GitHubProvider(
+        {"owner": "owner", "repository": "workforge", "project_number": 1},
+        {"GITHUB_TOKEN": "token"},
+        transport=httpx.MockTransport(respond),
+    )
+    with pytest.raises(ValueError, match="Invalid GitHub project ID"):
+        asyncio.run(provider.create_requirement(Requirement(title="Demo")))
+
+
+@pytest.mark.parametrize("payload", [["private"], {"number": 2, "body": "private"}, {"number": 1, "body": 42}])
+def test_complete_task_rejects_invalid_update_response(payload):
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/repos/owner/workforge/issues/1"
+        if request.method == "GET":
+            return httpx.Response(200, json={"number": 1, "body": "## Tasks\n- [ ] Review"})
+        assert request.method == "PATCH"
+        return httpx.Response(200, json=payload)
+
+    provider = GitHubProvider(
+        {"owner": "owner", "repository": "workforge", "project_number": 1},
+        {"GITHUB_TOKEN": "token"},
+        transport=httpx.MockTransport(respond),
+    )
+    with pytest.raises(ValueError, match="Invalid GitHub") as error:
+        asyncio.run(provider.complete_task(CreatedItem(provider="github", id="1", title="Demo"), "Review"))
+    assert "private" not in str(error.value)
