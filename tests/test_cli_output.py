@@ -651,7 +651,23 @@ def test_status_reads_legacy_dotted_discovery_name(tmp_path, monkeypatch, source
 )
 @pytest.mark.parametrize(
     "scenario",
-    ["default", "explicit", "no-save", "missing", "ambiguous", "provider-error", "refresh-error", "save-error"],
+    [
+        "default",
+        "explicit",
+        "no-save",
+        "missing",
+        "ambiguous",
+        "absent",
+        "invalid-json",
+        "invalid-shape",
+        "invalid-entry",
+        "invalid-item",
+        "provider-error",
+        "rejected",
+        "lost",
+        "refresh-error",
+        "save-error",
+    ],
 )
 def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scenario):
     (tmp_path / "workforge.yaml").write_text(
@@ -665,7 +681,15 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
     directory.mkdir(parents=True)
     mapping = directory / "items.json"
     original = json.dumps([item.model_dump() for item in [unrelated, other, target]])
-    mapping.write_text(original)
+    original = {
+        "absent": None,
+        "invalid-json": "private",
+        "invalid-shape": "{}",
+        "invalid-entry": "[null]",
+        "invalid-item": '[{"provider":"github","title":"private"}]',
+    }.get(scenario, original)
+    if original is not None:
+        mapping.write_text(original)
     status = directory / "status.json"
     context = directory / "agent-context.md"
     status.write_text("[]\n")
@@ -686,7 +710,14 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
     operation.return_value = confirmed
     provider.get_item_status.side_effect = refreshed
     if scenario == "provider-error":
-        operation.side_effect = RuntimeError("mutation failed")
+        operation.side_effect = RuntimeError("private provider response")
+    if scenario == "rejected":
+        request = httpx.Request("POST", "https://example.org/private")
+        operation.side_effect = httpx.HTTPStatusError(
+            "private rejection", request=request, response=httpx.Response(403, text="private")
+        )
+    if scenario == "lost":
+        operation.side_effect = httpx.ReadTimeout("private request details")
     if scenario == "refresh-error":
         provider.get_item_status.side_effect = RuntimeError("refresh failed")
     if scenario == "save-error":
@@ -710,16 +741,24 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
         args.extend([option, value])
     result = CliRunner().invoke(app, args)
 
-    assert mapping.read_text() == original
-    assert not result.stderr
+    assert (mapping.read_text() if mapping.exists() else None) == original
     success = scenario in {"default", "explicit", "no-save"}
     assert result.exit_code == (0 if success else 1)
-    if scenario in {"missing", "ambiguous"}:
-        assert isinstance(result.exception, ValueError)
+    if scenario in {"missing", "ambiguous", "absent", "invalid-json", "invalid-shape", "invalid-entry", "invalid-item"}:
+        assert isinstance(result.exception, SystemExit)
+        if scenario in {"missing", "ambiguous"}:
+            assert result.stderr == "No unique item matched. Check --item and use an exact item ID.\n"
+        else:
+            assert result.stderr == "Cannot read items.json. Check the saved source and mapping.\n"
         assert provider.mock_calls == []
     else:
         operation.assert_awaited_once_with(target, value)
-    if scenario in {"provider-error", "refresh-error"}:
+        if scenario in {"provider-error", "rejected", "lost"}:
+            assert isinstance(result.exception, SystemExit)
+            assert result.stderr == "Update not confirmed. Check the remote item before retrying.\n"
+        else:
+            assert not result.stderr
+    if scenario == "refresh-error":
         assert isinstance(result.exception, RuntimeError)
     if scenario == "save-error":
         assert isinstance(result.exception, OSError)
@@ -729,7 +768,7 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
     if scenario not in {"default", "explicit", "save-error"}:
         if scenario == "refresh-error":
             assert provider.mock_calls == [mutation, call.get_item_status(other)]
-        elif scenario in {"provider-error", "no-save"}:
+        elif scenario in {"provider-error", "rejected", "lost", "no-save"}:
             assert provider.mock_calls == [mutation]
         assert result.stdout == (confirmed_json if scenario in {"refresh-error", "no-save"} else "")
         assert status.read_text() == "[]\n"
