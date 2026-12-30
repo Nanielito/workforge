@@ -71,14 +71,15 @@ def test_preview_update_is_read_only_and_returns_json(tmp_path, monkeypatch, mod
     assert comparison["projected"]["tasks"] == tasks
 
 
-def test_preview_matches_fenced_issue_update_and_retry(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_preview_matches_fenced_issue_update_and_retry(tmp_path, monkeypatch, fence) -> None:
     (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: github\n")
     source = tmp_path / "demo.md"
     source.write_text("## Demo\n- Actual\n- Added\n")
     mapping = tmp_path / "output/demo/items.json"
     mapping.parent.mkdir(parents=True)
     mapping.write_text('[{"provider":"github","id":"63","title":"Demo"}]')
-    example = "```md\n## Tasks\n- [x] Added\n```\n\n"
+    example = f"{fence}md\n## Tasks\n- [x] Added\n{fence}\n\n"
     original = example + "## Tasks\n\n- [x] Actual"
     issue = {"number": 63, "title": "Demo", "state": "open", "body": original}
     methods = []
@@ -110,3 +111,44 @@ def test_preview_matches_fenced_issue_update_and_retry(tmp_path, monkeypatch) ->
         assert result.exit_code == 0, result.output
         assert json.loads(result.stdout) == [comparison["projected"]]
     assert methods == ["GET", "GET", "PATCH", "GET"]
+
+
+@pytest.mark.parametrize("command", ["status", "preview-update", "complete-task", "update"])
+@pytest.mark.parametrize("separator", ["", "## Notes\nPrivate notes\n"])
+def test_ambiguous_task_sections_are_read_only(tmp_path, monkeypatch, command, separator):
+    (tmp_path / "workforge.yaml").write_text("name: demo\ndefault_provider: github\n")
+    source = tmp_path / "demo.md"
+    source.write_text("## Demo\n- Second\n")
+    mapping = tmp_path / "output/demo/items.json"
+    mapping.parent.mkdir(parents=True)
+    mapping.write_text('[{"provider":"github","id":"63","title":"Demo"}]')
+    body = f"## Tasks\n- [ ] First\n{separator}## Tasks\n- [ ] Second"
+    methods = []
+
+    def respond(request):
+        methods.append(request.method)
+        return httpx.Response(200, json={"number": 63, "title": "Demo", "state": "open", "body": body})
+
+    provider = GitHubProvider(
+        {"owner": "example", "repository": "studio", "project_number": 5},
+        {"GITHUB_TOKEN": "example"},
+        transport=httpx.MockTransport(respond),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    args = [command, str(source), "-w", str(tmp_path)]
+    if command == "complete-task":
+        args.extend(["--item", "63", "--task", "First"])
+    if command == "update":
+        args.append("--execute")
+    result = CliRunner().invoke(app, args)
+    assert methods == ["GET"]
+    assert result.exit_code != 0
+    assert "Private notes" not in result.output
+    if command == "preview-update":
+        error = json.loads(result.stdout)["error"]
+        assert error["step"] == "read"
+        assert "Merge" in error["message"]
+    else:
+        assert "Merge" in result.stderr
+        assert not result.stdout
+    assert list(mapping.parent.iterdir()) == [mapping]

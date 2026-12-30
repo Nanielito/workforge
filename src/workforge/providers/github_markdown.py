@@ -3,6 +3,7 @@ import re
 from workforge.core.parser import fenced_lines
 from workforge.core.tasks import split_task_title, task_completion, task_text
 from workforge.models import Requirement, TaskStatus
+from workforge.providers.base import ItemLookupError
 
 _TASK_PATTERN = re.compile(r"^- \[([ xX])\] (.+)$")
 
@@ -31,6 +32,7 @@ def _task_statuses_from_issue_body(body: str) -> list[TaskStatus]:
 
 def _task_entries(body: str) -> list[tuple[str, str, bool, int]]:
     tasks: list[tuple[str, str, bool, int]] = []
+    found_tasks = False
     in_tasks = False
     lines = body.splitlines()
     fenced, _ = fenced_lines(lines)
@@ -38,10 +40,13 @@ def _task_entries(body: str) -> list[tuple[str, str, bool, int]]:
         if line_index in fenced:
             continue
         if line.strip() == "## Tasks":
+            if found_tasks:
+                raise ItemLookupError("Multiple GitHub task sections. Merge them into one ## Tasks section.")
+            found_tasks = True
             in_tasks = True
             continue
         if in_tasks and line.startswith("## "):
-            break
+            in_tasks = False
         if in_tasks and (match := _TASK_PATTERN.fullmatch(line)):
             tasks.append(
                 (

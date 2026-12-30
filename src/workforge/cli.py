@@ -665,7 +665,10 @@ async def _update(
 
     provider_config = runtime.config.providers.get(selected_provider, {})
     provider = build_provider(selected_provider, provider_config, runtime.env)
-    statuses = [await provider.update_requirement_tasks(item, requirement) for item, requirement in matches]
+    try:
+        statuses = [await provider.update_requirement_tasks(item, requirement) for item, requirement in matches]
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
     _echo_json([status.model_dump() for status in statuses])
     if save:
         await _refresh_saved_context(runtime, input_file, provider_name)
@@ -811,7 +814,10 @@ async def _complete_task(
     provider = build_provider(selected_provider, provider_config, runtime.env)
     created_items = _load_created_items(runtime.path, input_file, selected_provider)
     item = _find_created_item(created_items, item_ref)
-    updated_status = await provider.complete_task(item, task_ref)
+    try:
+        updated_status = await provider.complete_task(item, task_ref)
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
 
     _echo_json(updated_status.model_dump())
 
@@ -907,7 +913,10 @@ async def _load_item_statuses(
     provider_config = runtime.config.providers.get(selected_provider, {})
     provider = build_provider(selected_provider, provider_config, runtime.env)
     created_items = _load_created_items(runtime.path, input_file, selected_provider)
-    return [await provider.get_item_status(item) for item in created_items]
+    try:
+        return [await provider.get_item_status(item) for item in created_items]
+    except ItemLookupError as error:
+        raise typer.BadParameter(str(error)) from None
 
 
 def _load_created_items(workspace_path: Path, input_file: Path, provider_name: str) -> list[CreatedItem]:
