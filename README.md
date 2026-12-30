@@ -258,6 +258,19 @@ Discover existing provider items by label and rebuild `items.json`:
 workforge discover workspaces/trello-example/inbox/sample-requirements.md --workspace workspaces/trello-example --provider trello --label shopify --save
 ```
 
+Without an input file, `discover --save` writes to `output/discovered/items.json`.
+Use a single directory name such as `--output-name release-1` to select
+`output/release-1/items.json`. Empty names, paths, dot segments, colons,
+trailing spaces or dots, and names with a file extension are rejected before
+contacting the provider. The output directories cannot be symbolic links.
+With an input file, its stem still takes precedence over `--output-name`.
+
+Earlier versions saved both `--output-name a.b` and `--output-name a.c` to
+`output/a/items.json`. Existing mappings stay in place. For example,
+`workforge status a.b -w .workforge` and `workforge status a -w .workforge`
+still read that same file. Check its contents before reusing `--output-name a`.
+Use distinct names such as `a-b` and `a-c` for separate discoveries.
+
 If a provider request fails during discovery, WorkForge exits with code 1 and
 reports the failure on stderr. It prints no partial JSON and leaves any existing
 `items.json` unchanged, even if earlier pages succeeded. Jira treats a missing or

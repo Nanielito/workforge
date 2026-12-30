@@ -274,7 +274,7 @@ def discover(
     output_name: str = typer.Option(
         "discovered",
         "--output-name",
-        help="Output directory name when INPUT_FILE is omitted.",
+        help="Single directory name without a file extension when INPUT_FILE is omitted.",
     ),
     save: bool = typer.Option(False, "--save", help="Save discovered items as items.json."),
 ) -> None:
@@ -718,6 +718,11 @@ async def _discover(
     save: bool,
 ) -> None:
     runtime = load_workspace(workspace)
+    output_ref = _output_ref_for(input_file, output_name)
+    if save and input_file is None:
+        directory = _output_dir_for(runtime.path, output_ref)
+        if directory.parent.is_symlink() or directory.is_symlink():
+            raise typer.BadParameter("Discovery output directories cannot be symbolic links.")
     selected_provider = provider_name or runtime.config.default_provider
     provider_config = runtime.config.providers.get(selected_provider, {})
     provider = build_provider(selected_provider, provider_config, runtime.env)
@@ -731,7 +736,7 @@ async def _discover(
     _echo_json(discovered)
 
     if save:
-        _report_saved(save_json(runtime.path, _output_ref_for(input_file, output_name), "items.json", discovered))
+        _report_saved(save_json(runtime.path, output_ref, "items.json", discovered))
 
 
 async def _status(input_file: Path, workspace: Path, provider_name: str | None, save: bool) -> None:
@@ -1121,7 +1126,18 @@ def _format_task_line(task: Any) -> str:
 
 
 def _output_ref_for(input_file: Path | None, output_name: str) -> Path:
-    return input_file or Path(output_name)
+    if input_file is not None:
+        return input_file
+
+    name = Path(output_name)
+    if (
+        not output_name.strip()
+        or output_name.endswith((".", " "))
+        or any(char in output_name for char in "/\\:\x00")
+        or name.stem != output_name
+    ):
+        raise typer.BadParameter("Use a single directory name without a file extension.", param_hint="--output-name")
+    return name
 
 
 def _init_workspace(

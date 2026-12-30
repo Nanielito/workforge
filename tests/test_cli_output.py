@@ -573,3 +573,66 @@ def test_atomic_output(tmp_path, monkeypatch, command, filename, failure):
         assert b"Updated" in path.read_bytes()
         if os.name == "posix":
             assert path.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize(
+    "name", ["", " ", ".", "..", "../x", "x/y", "x/", "/x", r"x\y", r"C:\x", "C:x", "a.b", "a.c", "a."]
+)
+def test_discover_rejects_unsafe_names_before_provider(tmp_path, monkeypatch, name):
+    config = tmp_path / "workforge.yaml"
+    config.write_text("name: demo\n")
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: pytest.fail("unexpected provider"))
+    result = CliRunner().invoke(app, ["discover", "-w", str(tmp_path), "--output-name", name, "--save"])
+    assert result.exit_code == 2
+    assert "output-name" in result.stderr
+    assert list(tmp_path.iterdir()) == [config]
+
+
+@pytest.mark.parametrize("link", ["output", "output/discovered"])
+def test_discover_rejects_linked_output_directory(tmp_path, monkeypatch, link):
+    (tmp_path / "workforge.yaml").write_text("name: demo\n")
+    directory = tmp_path / link
+    directory.parent.mkdir(exist_ok=True)
+    directory.symlink_to(tmp_path, target_is_directory=True)
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: pytest.fail("unexpected provider"))
+    result = CliRunner().invoke(app, ["discover", "-w", str(tmp_path), "--save"])
+    assert result.exit_code == 2
+    assert not (tmp_path / "items.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "directory"),
+    [
+        ([], "discovered"),
+        (["--output-name", "release-1"], "release-1"),
+        (["inbox/a.b.md", "--output-name", "ignored"], "a.b"),
+    ],
+)
+def test_discover_mapping_destination(tmp_path, monkeypatch, args, directory):
+    (tmp_path / "workforge.yaml").write_text("name: demo\n")
+
+    class Provider:
+        async def discover_items(self, *args):
+            return []
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: Provider())
+    result = CliRunner().invoke(app, ["discover", *args, "-w", str(tmp_path), "--save"])
+    assert result.exit_code == 0, result.exception
+    assert (tmp_path / "output" / directory / "items.json").read_text() == "[]\n"
+
+
+@pytest.mark.parametrize("source", ["a.b", "a"])
+def test_status_reads_legacy_dotted_discovery_name(tmp_path, monkeypatch, source):
+    (tmp_path / "workforge.yaml").write_text("name: demo\n")
+    directory = tmp_path / "output/a"
+    directory.mkdir(parents=True)
+    (directory / "items.json").write_text('[{"provider":"trello","id":"1","title":"Legacy"}]')
+
+    class Provider:
+        async def get_item_status(self, item):
+            return ItemStatus(provider=item.provider, id=item.id, title=item.title)
+
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: Provider())
+    result = CliRunner().invoke(app, ["status", source, "-w", str(tmp_path), "-p", "trello"])
+    assert result.exit_code == 0, result.exception
+    assert json.loads(result.stdout)[0]["title"] == "Legacy"
