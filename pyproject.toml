@@ -42,6 +42,7 @@ dev = [
   "mypy==2.5.0",
   "pytest>=8.3.0",
   "ruff==0.17.8",
+  "types-PyYAML==6.0.12.20261229",
 ]
 
 [project.scripts]
@@ -75,12 +76,12 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 python_version = "3.11"
 strict = true
 files = [
+    "src/workforge/__init__.py",
+    "src/workforge/cli.py",
+    "src/workforge/config.py",
     "src/workforge/core",
+    "src/workforge/credentials.py",
     "src/workforge/models.py",
     "src/workforge/output.py",
-    "src/workforge/providers/base.py",
-    "src/workforge/providers/github.py",
-    "src/workforge/providers/github_markdown.py",
-    "src/workforge/providers/jira.py",
-    "src/workforge/providers/trello.py",
+    "src/workforge/providers",
 ]

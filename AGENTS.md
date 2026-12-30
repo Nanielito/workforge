@@ -71,9 +71,9 @@ The main flow is:
 
 Use Ruff for formatting and linting. The rules in `pyproject.toml` allow Typer's
 `Argument` and `Option` declarations as parameter defaults. Keep B008 enabled
-for other function calls. Run `python -m mypy` with the strict Python 3.11 scope
-in `pyproject.toml` covering shared models, the provider contract, core modules,
-output helpers, GitHub Markdown helpers and the GitHub, Jira and Trello adapters.
+for other function calls. Run `python -m mypy` in strict mode targeting Python
+3.11. Keep all tracked package modules in scope. Add new top-level modules to
+`files` in `[tool.mypy]`. Keep type stubs in the `dev` extra.
 
 ## Tests and verification
 

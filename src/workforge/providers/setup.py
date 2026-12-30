@@ -49,7 +49,8 @@ class TrelloSettings(SetupSettings):
 
 
 def parse_setup_settings(provider: str, settings: str) -> dict[str, Any]:
-    schema = {"github": GitHubSettings, "jira": JiraSettings, "trello": TrelloSettings}.get(provider)
+    schemas: dict[str, type[SetupSettings]] = {"github": GitHubSettings, "jira": JiraSettings, "trello": TrelloSettings}
+    schema = schemas.get(provider)
     if schema is None:
         raise ValueError("Setup supports github, jira, and trello.")
     try:
