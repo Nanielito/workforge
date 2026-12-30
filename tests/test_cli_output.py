@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from unittest.mock import Mock, call
 
 import httpx
 import pytest
@@ -10,9 +11,10 @@ from rich.text import Text
 from typer.testing import CliRunner
 
 from workforge.cli import _output_ref_for, app
+from workforge.config import write_local_file
 from workforge.models import CreatedItem, ItemStatus
 from workforge.output import output_dir_for, save_json
-from workforge.providers.base import DependencyError
+from workforge.providers.base import DependencyError, PlanningProvider
 from workforge.providers.github import GitHubProvider
 from workforge.providers.jira import JiraProvider
 from workforge.providers.trello import TrelloProvider
@@ -636,3 +638,114 @@ def test_status_reads_legacy_dotted_discovery_name(tmp_path, monkeypatch, source
     result = CliRunner().invoke(app, ["status", source, "-w", str(tmp_path), "-p", "trello"])
     assert result.exit_code == 0, result.exception
     assert json.loads(result.stdout)[0]["title"] == "Legacy"
+
+
+@pytest.mark.parametrize(
+    ("command", "option", "value"),
+    [
+        ("complete-task", "--task", "task-2"),
+        ("comment-item", "--text", "Ready for review"),
+        ("move-item", "--status", "doing"),
+        ("claim-item", "--assignee", "reviewer"),
+    ],
+)
+@pytest.mark.parametrize(
+    "scenario",
+    ["default", "explicit", "no-save", "missing", "ambiguous", "provider-error", "refresh-error", "save-error"],
+)
+def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scenario):
+    (tmp_path / "workforge.yaml").write_text(
+        "name: demo\ndefault_provider: github\nproviders:\n  github: {owner: demo}\n  trello: {list_id: todo}\n"
+    )
+    name = "trello" if scenario == "explicit" else "github"
+    target = CreatedItem(provider=name, id="2", title="Fix API")
+    other = CreatedItem(provider=name, id="1", title="Fix UI")
+    unrelated = target.model_copy(update={"provider": "github" if name == "trello" else "trello"})
+    directory = tmp_path / "output/demo"
+    directory.mkdir(parents=True)
+    mapping = directory / "items.json"
+    original = json.dumps([item.model_dump() for item in [unrelated, other, target]])
+    mapping.write_text(original)
+    status = directory / "status.json"
+    context = directory / "agent-context.md"
+    status.write_text("[]\n")
+    context.write_text("Previous\n")
+
+    provider = Mock(spec=PlanningProvider)
+
+    def build_provider(selected, config, env):
+        assert selected == name
+        assert config == ({"owner": "demo"} if name == "github" else {"list_id": "todo"})
+        return provider
+
+    monkeypatch.setattr("workforge.cli.build_provider", build_provider)
+    method = command.replace("-", "_")
+    operation = getattr(provider, method)
+    confirmed = ItemStatus(provider=name, id="2", title="Confirmed")
+    refreshed = [ItemStatus(provider=name, id="1", title="Fix UI"), confirmed.model_copy(update={"title": "Updated"})]
+    operation.return_value = confirmed
+    provider.get_item_status.side_effect = refreshed
+    if scenario == "provider-error":
+        operation.side_effect = RuntimeError("mutation failed")
+    if scenario == "refresh-error":
+        provider.get_item_status.side_effect = RuntimeError("refresh failed")
+    if scenario == "save-error":
+
+        def fail_context(path, content):
+            if path == context:
+                raise OSError("context write failed")
+            write_local_file(path, content)
+
+        monkeypatch.setattr("workforge.output.write_local_file", fail_context)
+
+    ref = {"missing": "unknown", "ambiguous": "Fix"}.get(scenario, "2")
+    args = [command, "demo", "-w", str(tmp_path), "--item", ref]
+    if scenario == "explicit":
+        args.extend(["--provider", name])
+    if scenario == "no-save":
+        args.append("--no-save")
+    if command == "claim-item" and scenario == "default":
+        value = "@me"
+    else:
+        args.extend([option, value])
+    result = CliRunner().invoke(app, args)
+
+    assert mapping.read_text() == original
+    assert not result.stderr
+    success = scenario in {"default", "explicit", "no-save"}
+    assert result.exit_code == (0 if success else 1)
+    if scenario in {"missing", "ambiguous"}:
+        assert isinstance(result.exception, ValueError)
+        assert provider.mock_calls == []
+    else:
+        operation.assert_awaited_once_with(target, value)
+    if scenario in {"provider-error", "refresh-error"}:
+        assert isinstance(result.exception, RuntimeError)
+    if scenario == "save-error":
+        assert isinstance(result.exception, OSError)
+
+    mutation = getattr(call, method)(target, value)
+    confirmed_json = json.dumps(confirmed.model_dump(), indent=2) + "\n"
+    if scenario not in {"default", "explicit", "save-error"}:
+        if scenario == "refresh-error":
+            assert provider.mock_calls == [mutation, call.get_item_status(other)]
+        elif scenario in {"provider-error", "no-save"}:
+            assert provider.mock_calls == [mutation]
+        assert result.stdout == (confirmed_json if scenario in {"refresh-error", "no-save"} else "")
+        assert status.read_text() == "[]\n"
+        assert context.read_text() == "Previous\n"
+        return
+
+    assert provider.mock_calls == [mutation, call.get_item_status(other), call.get_item_status(target)]
+    assert json.loads(status.read_text()) == [item.model_dump() for item in refreshed]
+    stdout = confirmed_json + f"Saved {status}\n"
+    if scenario == "save-error":
+        assert result.stdout == stdout
+        assert context.read_text() == "Previous\n"
+        return
+
+    assert result.stdout == stdout + f"Saved {context}\n"
+    markdown = context.read_text()
+    assert markdown.startswith("# WorkForge Agent Context\n")
+    assert "## Fix UI" in markdown
+    assert f"## Updated\n\nProvider: {name}\nItem ID: 2" in markdown
