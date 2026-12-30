@@ -131,8 +131,15 @@ supports direct GitHub lookup, an exact issue number is enough to read the tasks
 The skill prepares a small change and records its verification for a PR.
 On GitHub, use `Closes #<number>` when the PR completes the issue and targets
 the default branch. Use `Refs #<number>` when the issue should remain open.
-After manual verification or dismissal, preview [issue closure](../README.md#close-a-github-issue)
-and obtain explicit authorization before using `--execute`.
+After a merge, the skill verifies CI for the integrated commit and checks the
+live issue. Leave `Refs` in published PRs. If an issue remains open after
+verification or dismissal, preview [issue closure](../README.md#close-a-github-issue)
+with WorkForge and obtain explicit authorization before using `--execute`.
+
+After closure, refresh `status.json` and `agent-context.md` from the original
+saved source. Check whether the temporary worktree is still needed. Cleanup
+requires authorization and preserves branches and unfinished work.
+
 For a new worktree, provide the versioned requirement and the workspace that
 holds its saved item mapping. An absolute workspace path can point to a
 separate checkout when the generated output is missing locally. The handoff
@@ -144,7 +151,9 @@ Install the [`handoff-workforge-item` skill](../skills/handoff-workforge-item/SK
 with `npx skills add nanielito/workforge --skill handoff-workforge-item -a codex`.
 Give the agent the item and task, the workspace, and the results of any checks
 already run. It records the worktree, revision, evidence, and next action in
-a local Markdown note for the next developer or agent.
+a local Markdown note for the next developer or agent. If a session ends
+around a merge, the note separates PR checks from merge CI and lists confirmed
+changes, pending local refreshes and any remaining cleanup.
 
 ## Review a tracked change
 
