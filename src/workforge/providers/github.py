@@ -778,6 +778,7 @@ class GitHubProvider(PlanningProvider):
             raise RuntimeError("Missing configuration: providers.github.status.field")
 
         discovered: list[CreatedItem] = []
+        seen_cursors: set[str] = set()
         cursor: str | None = None
         async with httpx.AsyncClient(timeout=20, transport=self.transport) as client:
             while True:
@@ -789,11 +790,25 @@ class GitHubProvider(PlanningProvider):
                 project = (payload.get("data", {}).get("user") or {}).get("projectV2") or {}
                 viewer_login = payload.get("data", {}).get("viewer", {}).get("login", "")
                 items = project.get("items")
-                if not items:
+                if not isinstance(items, dict):
                     raise ValueError(f"GitHub Project v2 not found: {self.project_number}")
 
-                for node in items.get("nodes", []):
-                    node = node or {}
+                nodes = items.get("nodes")
+                page_info = items.get("pageInfo")
+                if (
+                    not isinstance(nodes, list)
+                    or not isinstance(page_info, dict)
+                    or not isinstance(page_info.get("hasNextPage"), bool)
+                ):
+                    raise ValueError("Invalid GitHub Project page")
+
+                for node in nodes:
+                    if node is None:
+                        continue
+                    if not isinstance(node, dict) or (
+                        node.get("content") is not None and not isinstance(node["content"], dict)
+                    ):
+                        raise ValueError("Invalid GitHub Project item")
                     issue = node.get("content") or {}
                     if self._is_discoverable_issue(node, label_ref, assignee_ref, status_ref, viewer_login):
                         discovered.append(
@@ -805,10 +820,12 @@ class GitHubProvider(PlanningProvider):
                             )
                         )
 
-                page_info = items.get("pageInfo", {})
-                if not page_info.get("hasNextPage"):
+                if not page_info["hasNextPage"]:
                     break
                 cursor = page_info.get("endCursor")
+                if not isinstance(cursor, str) or not cursor.strip() or cursor in seen_cursors:
+                    raise ValueError("Invalid GitHub Project cursor")
+                seen_cursors.add(cursor)
 
         return discovered
 

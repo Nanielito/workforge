@@ -749,3 +749,53 @@ def test_saved_item_mutation(tmp_path, monkeypatch, command, option, value, scen
     assert markdown.startswith("# WorkForge Agent Context\n")
     assert "## Fix UI" in markdown
     assert f"## Updated\n\nProvider: {name}\nItem ID: 2" in markdown
+
+
+@pytest.mark.parametrize("later", [False, True])
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize(
+    "page",
+    [
+        {"pageInfo": {"hasNextPage": False}},
+        {"nodes": {}, "pageInfo": {"hasNextPage": False}},
+        {"nodes": ["private"], "pageInfo": {"hasNextPage": False}},
+        {"nodes": []},
+        {"nodes": [], "pageInfo": []},
+        {"nodes": [], "pageInfo": {}},
+        {"nodes": [], "pageInfo": {"hasNextPage": 0}},
+        {"nodes": [], "pageInfo": {"hasNextPage": True}},
+        {"nodes": [], "pageInfo": {"hasNextPage": True, "endCursor": " "}},
+        {"nodes": [], "pageInfo": {"hasNextPage": True, "endCursor": 1}},
+    ],
+)
+def test_github_discovery_rejects_invalid_page(tmp_path, monkeypatch, page, later, existing):
+    (tmp_path / "workforge.yaml").write_text("name: discovery\n")
+    mapping = tmp_path / "output/discovered/items.json"
+    if existing:
+        mapping.parent.mkdir(parents=True)
+        mapping.write_bytes(b"[]\r\n")
+
+    issue = {"number": 1, "title": "private", "state": "OPEN", "repository": {"nameWithOwner": "demo/sample"}}
+    first = {"nodes": [{"content": issue}], "pageInfo": {"hasNextPage": True, "endCursor": "next"}}
+    pages = iter([first, page] if later else [page])
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        page_data = next(pages, None)
+        assert page_data is not None
+        items = {"detail": "private", **page_data}
+        return httpx.Response(200, json={"data": {"user": {"projectV2": {"items": items}}}})
+
+    provider = GitHubProvider(
+        {"owner": "demo", "repository": "sample", "project_number": 1},
+        {"GITHUB_TOKEN": "example"},
+        transport=httpx.MockTransport(respond),
+    )
+    monkeypatch.setattr("workforge.cli.build_provider", lambda *args: provider)
+    result = CliRunner().invoke(app, ["discover", "-w", str(tmp_path), "-p", "github", "--save"])
+    assert result.exit_code == 1
+    assert not result.stdout
+    assert result.stderr == "Discovery failed. Check your connection, workspace configuration and provider access.\n"
+    if existing:
+        assert mapping.read_bytes() == b"[]\r\n"
+    else:
+        assert not mapping.exists()

@@ -480,7 +480,7 @@ def test_discover_items_paginates_and_filters_repository_state_and_label() -> No
     def respond(request: httpx.Request) -> httpx.Response:
         variables = json.loads(request.content)["variables"]
         if variables["cursor"] is None:
-            nodes = [issue(1), issue(2, repository="owner/other")]
+            nodes = [issue(1), issue(2, repository="owner/other"), None, {"content": None}, {"content": {}}]
             page_info = {"hasNextPage": True, "endCursor": "next-page"}
         else:
             assert variables["cursor"] == "next-page"
@@ -647,3 +647,24 @@ def test_completion_rejects_missing_or_ambiguous_references(reference: str, mess
     with pytest.raises(ValueError) as error:
         _complete_task_in_issue_body(body, reference)
     assert str(error.value) == message
+
+
+@pytest.mark.parametrize("cursors", [[None], ["a", "a"], ["a", "b", "a"]])
+def test_discovery_empty_pages_and_cursor_cycles(cursors):
+    remaining = iter(cursors)
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        cursor = next(remaining)
+        items = {"nodes": [], "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}
+        return httpx.Response(200, json={"data": {"user": {"projectV2": {"items": items}}}})
+
+    provider = GitHubProvider(
+        {"owner": "demo", "repository": "sample", "project_number": 1},
+        {"GITHUB_TOKEN": "example"},
+        transport=httpx.MockTransport(respond),
+    )
+    if cursors == [None]:
+        assert asyncio.run(provider.discover_items()) == []
+        return
+    with pytest.raises(ValueError, match="Invalid GitHub Project cursor"):
+        asyncio.run(provider.discover_items())
