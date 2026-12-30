@@ -135,6 +135,19 @@ ruff format --check src tests
 python -m mypy
 ```
 
+The Python 3.13 job reports line coverage in the Actions log and job summary.
+To reproduce it locally, run these commands from a clean checkout after installing
+the development dependencies.
+
+```bash
+python -m coverage run --source=src/workforge -m pytest
+python -m coverage report -m
+```
+
+The report includes modules that tests never import, missing line numbers per
+module and the package total. Test failures fail the job. Coverage has no minimum
+threshold. Git ignores the local `.coverage` data file.
+
 Use `ruff format src tests` to apply formatting locally. Review the diff before committing.
 
 See [Check GitHub Actions](#check-github-actions) for post-merge CI and release verification.

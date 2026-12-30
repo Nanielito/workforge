@@ -103,6 +103,10 @@ python -m pytest
 python -m build
 ```
 
+To reproduce the Python 3.13 CI coverage report, run
+`python -m coverage run --source=src/workforge -m pytest` followed by
+`python -m coverage report -m` from a clean checkout. Keep coverage data local.
+
 Add or update tests for every behavior change and regression fix. Prefer observable behavior over implementation-detail assertions. Provider tests should assert request paths and payloads, success mapping, configuration validation, error handling, and secret redaction where relevant.
 
 If a required check cannot run, state exactly which check was skipped and why. Do not claim verification that was not performed.
