@@ -73,7 +73,7 @@ Use Ruff for formatting and linting. The rules in `pyproject.toml` allow Typer's
 `Argument` and `Option` declarations as parameter defaults. Keep B008 enabled
 for other function calls. Run `python -m mypy` with the strict Python 3.11 scope
 in `pyproject.toml` covering shared models, the provider contract, core modules,
-output helpers, GitHub Markdown helpers and the Jira adapter.
+output helpers, GitHub Markdown helpers and the Jira and Trello adapters.
 
 ## Tests and verification
 

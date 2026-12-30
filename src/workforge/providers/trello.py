@@ -49,11 +49,11 @@ class TrelloProvider(PlanningProvider):
                 response = await client.get(f"/lists/{self.list_id}", params={"fields": "closed"})
                 response.raise_for_status()
                 closed = response.json()["closed"]
-        except httpx.HTTPStatusError as error:
+        except httpx.HTTPStatusError as exc:
             return ProviderCheck(
                 provider=self.name,
                 ok=False,
-                message=f"Trello could not read the destination list (HTTP {error.response.status_code}).",
+                message=f"Trello could not read the destination list (HTTP {exc.response.status_code}).",
             )
         except (httpx.RequestError, ValueError, KeyError, TypeError):
             return ProviderCheck(provider=self.name, ok=False, message="Trello could not verify the destination list.")
@@ -127,17 +127,17 @@ class TrelloProvider(PlanningProvider):
                 checklist = matching[0] if matching else await self._create_checklist(client, item.id, _DEPENDENCIES)
                 link = f"{_DEPENDENCY_LINK}{prerequisite_url})"
                 if not any(entry.get("name") == link for entry in checklist.get("checkItems", [])):
-                    await self._create_check_item(client, checklist["id"], link)
+                    await self._create_check_item(client, _required_text(checklist, "id"), link)
 
                 step = "add the dependency backlink attachment"
                 path = f"/cards/{prerequisite.id}/attachments"
                 response = await client.get(path)
                 response.raise_for_status()
-                if not any(attachment.get("url") == blocked_url for attachment in response.json()):
+                if not any(attachment.get("url") == blocked_url for attachment in _objects(response.json())):
                     response = await client.post(path, params={"url": blocked_url})
                     response.raise_for_status()
-        except httpx.HTTPStatusError as error:
-            raise DependencyError(f"Trello could not {step} (HTTP {error.response.status_code}).") from None
+        except httpx.HTTPStatusError as exc:
+            raise DependencyError(f"Trello could not {step} (HTTP {exc.response.status_code}).") from None
         except (httpx.RequestError, ValueError, KeyError, TypeError, AttributeError):
             raise DependencyError(f"Trello could not {step}. Check network access and card permissions.") from None
 
@@ -168,6 +168,7 @@ class TrelloProvider(PlanningProvider):
             card = await self._get_card(client, item.id)
             checklists = await self._get_card_checklists(client, item.id)
             managed = [checklist for checklist in checklists if checklist.get("name") == "Tasks"]
+            managed_ids = [_required_text(checklist, "id") for checklist in managed]
             completed = task_completion(
                 requirement.tasks,
                 [
@@ -182,9 +183,9 @@ class TrelloProvider(PlanningProvider):
                 for task, done in zip(requirement.tasks, completed, strict=False):
                     created = await self._create_check_item(client, checklist["id"], task_text(task))
                     if done:
-                        await self._update_check_item_state(client, item.id, created["id"], "complete")
-            for checklist in managed:
-                await self._delete_checklist(client, checklist["id"])
+                        await self._update_check_item_state(client, item.id, _required_text(created, "id"), "complete")
+            for checklist_id in managed_ids:
+                await self._delete_checklist(client, checklist_id)
             if requirement.tasks:
                 updated_checklists = await self._get_card_checklists(client, item.id)
 
@@ -205,7 +206,7 @@ class TrelloProvider(PlanningProvider):
             card = await self._get_card(client, item.id)
             checklists = await self._get_card_checklists(client, item.id)
             task = _find_task(checklists, task_ref)
-            await self._update_check_item_state(client, item.id, task["id"], "complete")
+            await self._update_check_item_state(client, item.id, _required_text(task, "id"), "complete")
             updated_checklists = await self._get_card_checklists(client, item.id)
 
         return ItemStatus(
@@ -309,7 +310,7 @@ class TrelloProvider(PlanningProvider):
             },
         )
         response.raise_for_status()
-        return response.json()
+        return _identified_object(response.json())
 
     def _label_ids_for(self, label_names: list[str]) -> list[str]:
         if not isinstance(self.labels, dict):
@@ -352,7 +353,7 @@ class TrelloProvider(PlanningProvider):
             json={"name": name},
         )
         response.raise_for_status()
-        return response.json()
+        return _identified_object(response.json())
 
     async def _create_check_item(self, client: httpx.AsyncClient, checklist_id: str, name: str) -> dict[str, Any]:
         response = await client.post(
@@ -360,7 +361,7 @@ class TrelloProvider(PlanningProvider):
             json={"name": name},
         )
         response.raise_for_status()
-        return response.json()
+        return _object(response.json())
 
     async def _delete_checklist(self, client: httpx.AsyncClient, checklist_id: str) -> None:
         response = await client.delete(f"/checklists/{checklist_id}")
@@ -372,7 +373,7 @@ class TrelloProvider(PlanningProvider):
             params={"fields": "id,name,closed,shortUrl,url"},
         )
         response.raise_for_status()
-        return response.json()
+        return _identified_object(response.json())
 
     async def _get_card_checklists(self, client: httpx.AsyncClient, card_id: str) -> list[dict[str, Any]]:
         response = await client.get(
@@ -380,7 +381,11 @@ class TrelloProvider(PlanningProvider):
             params={"checkItems": "all"},
         )
         response.raise_for_status()
-        return response.json()
+        checklists = _objects(response.json())
+        for checklist in checklists:
+            for entry in _objects(checklist.get("checkItems", [])):
+                _required_text(entry, "name")
+        return checklists
 
     async def _get_board_id_for_list(self, client: httpx.AsyncClient, list_id: str) -> str:
         response = await client.get(
@@ -388,7 +393,7 @@ class TrelloProvider(PlanningProvider):
             params={"fields": "idBoard"},
         )
         response.raise_for_status()
-        return response.json()["idBoard"]
+        return _required_text(_object(response.json()), "idBoard")
 
     async def _get_board_cards(self, client: httpx.AsyncClient, board_id: str) -> list[dict[str, Any]]:
         response = await client.get(
@@ -396,16 +401,10 @@ class TrelloProvider(PlanningProvider):
             params={"fields": "id,name,closed,shortUrl,url,idLabels,labels,idMembers,idList"},
         )
         response.raise_for_status()
-        cards = response.json()
-        if not isinstance(cards, list):
-            raise ValueError("Invalid Trello board cards response")
+        cards = _objects(response.json())
         for card in cards:
-            if not isinstance(card, dict):
-                raise ValueError("Invalid Trello card")
-            for field in ("id", "name"):
-                value = card.get(field)
-                if not isinstance(value, str) or not value.strip():
-                    raise ValueError(f"Invalid Trello card {field}")
+            _required_text(card, "id")
+            _required_text(card, "name")
         return cards
 
     async def _resolve_member_id(self, client: httpx.AsyncClient, board_id: str, member_ref: str) -> str:
@@ -415,7 +414,7 @@ class TrelloProvider(PlanningProvider):
                 params={"fields": "id"},
             )
             response.raise_for_status()
-            return response.json()["id"]
+            return _required_text(_object(response.json()), "id")
 
         response = await client.get(
             f"/boards/{board_id}/members",
@@ -425,13 +424,13 @@ class TrelloProvider(PlanningProvider):
         expected = member_ref.removeprefix("@").casefold()
         matches = [
             member
-            for member in response.json()
+            for member in _objects(response.json())
             if member.get("id") == member_ref
-            or member.get("username", "").casefold() == expected
-            or member.get("fullName", "").casefold() == expected
+            or _optional_text(member, "username").casefold() == expected
+            or _optional_text(member, "fullName").casefold() == expected
         ]
         if len(matches) == 1:
-            return matches[0]["id"]
+            return _required_text(matches[0], "id")
         if len(matches) > 1:
             raise ValueError(f"Multiple Trello members matched: {member_ref}")
         raise ValueError(f"Trello member not found: {member_ref}")
@@ -442,7 +441,7 @@ class TrelloProvider(PlanningProvider):
             params={"fields": "id,name,color"},
         )
         response.raise_for_status()
-        return response.json()
+        return _objects(response.json())
 
     async def _resolve_label_id(self, client: httpx.AsyncClient, board_id: str, label_ref: str) -> str:
         configured_label_id = self._configured_label_id(label_ref)
@@ -453,11 +452,11 @@ class TrelloProvider(PlanningProvider):
         exact_matches = [
             label
             for label in labels
-            if label.get("id") == label_ref or label.get("name", "").casefold() == label_ref.casefold()
+            if label.get("id") == label_ref or _optional_text(label, "name").casefold() == label_ref.casefold()
         ]
 
         if len(exact_matches) == 1:
-            return exact_matches[0]["id"]
+            return _required_text(exact_matches[0], "id")
         if len(exact_matches) > 1:
             raise ValueError(f"Multiple Trello labels matched: {label_ref}")
 
@@ -475,7 +474,7 @@ class TrelloProvider(PlanningProvider):
             json={"state": state},
         )
         response.raise_for_status()
-        return response.json()
+        return _object(response.json())
 
     async def _comment_card(self, client: httpx.AsyncClient, card_id: str, text: str) -> dict[str, Any]:
         response = await client.post(
@@ -483,7 +482,7 @@ class TrelloProvider(PlanningProvider):
             json={"text": text},
         )
         response.raise_for_status()
-        return response.json()
+        return _object(response.json())
 
     async def _move_card(self, client: httpx.AsyncClient, card_id: str, list_id: str) -> dict[str, Any]:
         response = await client.put(
@@ -491,7 +490,39 @@ class TrelloProvider(PlanningProvider):
             json={"idList": list_id},
         )
         response.raise_for_status()
-        return response.json()
+        return _object(response.json())
+
+
+def _object(value: object) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError("Invalid Trello object")
+    return value
+
+
+def _identified_object(value: object) -> dict[str, Any]:
+    data = _object(value)
+    _required_text(data, "id")
+    return data
+
+
+def _objects(value: object) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or not all(isinstance(entry, dict) for entry in value):
+        raise ValueError("Invalid Trello collection")
+    return value
+
+
+def _optional_text(data: dict[str, Any], field: str) -> str:
+    value = data.get(field, "")
+    if not isinstance(value, str):
+        raise ValueError(f"Invalid Trello {field}")
+    return value
+
+
+def _required_text(data: dict[str, Any], field: str) -> str:
+    value = _optional_text(data, field)
+    if not value.strip():
+        raise ValueError(f"Invalid Trello {field}")
+    return value
 
 
 def _task_entries(checklists: list[dict[str, Any]]) -> list[tuple[dict[str, Any], str | None, str]]:
