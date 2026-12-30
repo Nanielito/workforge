@@ -120,7 +120,7 @@ GitHub Actions runs on pull requests and pushes to `main`.
 - Mypy runs in strict mode targeting Python 3.11. It checks the shared models,
   provider contract, all modules in `src/workforge/core/`, output helpers
   (`output.py`), GitHub Markdown helpers (`providers/github_markdown.py`) and
-  the Jira adapter. The GitHub and Trello adapters and the CLI remain outside
+  the Jira and Trello adapters. The GitHub adapter and the CLI remain outside
   this check. Expand `files` in `[tool.mypy]` as modules become ready.
 - Tests run on Python 3.11, 3.12, and 3.13.
 - The package build is validated with `python -m build`.

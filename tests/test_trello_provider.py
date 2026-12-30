@@ -519,3 +519,103 @@ def test_find_task_matches_by_id_exact_title_or_unique_partial() -> None:
     assert _find_task(checklists, "task-1")["name"] == "Add status panel"
     assert _find_task(checklists, "Remove empty template")["id"] == "task-2"
     assert _find_task(checklists, "status panel")["id"] == "task-1"
+
+
+@pytest.mark.parametrize(
+    ("filters", "path", "payload"),
+    [
+        ({}, "lists/list", {"idBoard": " "}),
+        ({"assignee_ref": "@me"}, "members/me", {"id": 42}),
+        ({"assignee_ref": "user"}, "boards/board/members", [{"username": "user", "id": None}]),
+        ({"assignee_ref": "user"}, "boards/board/members", [{"username": ["private"]}]),
+        ({"label_ref": "bug"}, "boards/board/labels", {"detail": "private"}),
+        ({"label_ref": "bug"}, "boards/board/labels", [{"name": "bug", "id": ""}]),
+    ],
+)
+def test_discovery_rejects_invalid_lookup_data(filters, path, payload):
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == f"/1/{path}":
+            return httpx.Response(200, json=payload)
+        assert request.url.path == "/1/lists/list"
+        return httpx.Response(200, json={"idBoard": "board"})
+
+    provider = TrelloProvider(
+        {"list_id": "list"},
+        {"TRELLO_API_KEY": "key", "TRELLO_API_TOKEN": "token"},
+        transport=httpx.MockTransport(respond),
+    )
+    with pytest.raises(ValueError, match="^Invalid Trello") as error:
+        asyncio.run(provider.discover_items(**filters))
+    assert "private" not in str(error.value)
+
+
+@pytest.mark.parametrize("bad_response", [[], {"id": " "}, {"id": 42}])
+def test_invalid_checklist_preserves_created_card(bad_response):
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/1/cards":
+            return httpx.Response(201, json={"id": "card"})
+        assert request.url.path == "/1/cards/card/checklists"
+        return httpx.Response(201, json=bad_response)
+
+    provider = TrelloProvider(
+        {"list_id": "list"},
+        {"TRELLO_API_KEY": "key", "TRELLO_API_TOKEN": "token"},
+        transport=httpx.MockTransport(respond),
+    )
+    requirement = Requirement(title="Demo", tasks=[WorkTask(title="Review")])
+    with pytest.raises(CreationError) as error:
+        asyncio.run(provider.create_requirement(requirement))
+    assert error.value.item == CreatedItem(provider="trello", id="card", title="Demo")
+
+
+@pytest.mark.parametrize("payload", [None, [None], [{"checkItems": ["private"]}], [{"name": "Tasks"}]])
+def test_invalid_checklists_stop_task_update_before_writes(payload):
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        if request.url.path == "/1/cards/card":
+            return httpx.Response(200, json={"id": "card"})
+        assert request.url.path == "/1/cards/card/checklists"
+        return httpx.Response(200, content=json.dumps(payload))
+
+    provider = TrelloProvider(
+        {"list_id": "list"},
+        {"TRELLO_API_KEY": "key", "TRELLO_API_TOKEN": "token"},
+        transport=httpx.MockTransport(respond),
+    )
+    item = CreatedItem(provider="trello", id="card", title="Demo")
+    with pytest.raises(ValueError, match="^Invalid Trello (collection|id)$"):
+        asyncio.run(
+            provider.update_requirement_tasks(item, Requirement(title="Demo", tasks=[WorkTask(title="Review")]))
+        )
+
+
+@pytest.mark.parametrize("operation", ["comment_item", "move_item"])
+@pytest.mark.parametrize("valid", [True, False])
+def test_card_mutation_response(operation, valid):
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            assert valid
+            if request.url.path == "/1/cards/card/checklists":
+                return httpx.Response(200, json=[])
+            assert request.url.path == "/1/cards/card"
+            return httpx.Response(200, json={"id": "card", "name": "Updated"})
+        if operation == "comment_item":
+            assert (request.method, request.url.path) == ("POST", "/1/cards/card/actions/comments")
+            assert json.loads(request.content) == {"text": "value"}
+        else:
+            assert (request.method, request.url.path) == ("PUT", "/1/cards/card")
+            assert json.loads(request.content) == {"idList": "value"}
+        return httpx.Response(200, json={"id": "result"} if valid else ["private"])
+
+    provider = TrelloProvider(
+        {"list_id": "list"},
+        {"TRELLO_API_KEY": "key", "TRELLO_API_TOKEN": "token"},
+        transport=httpx.MockTransport(respond),
+    )
+    item = CreatedItem(provider="trello", id="card", title="Demo")
+    mutation = getattr(provider, operation)(item, "value")
+    if valid:
+        assert asyncio.run(mutation).title == "Updated"
+    else:
+        with pytest.raises(ValueError, match="^Invalid Trello object$"):
+            asyncio.run(mutation)
