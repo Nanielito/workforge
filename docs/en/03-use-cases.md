@@ -26,6 +26,7 @@
 | CU-005 | Progress one tracked item | RF-032–034, RF-037–038 |
 | CU-006 | Generate agent context | RF-032–034 |
 | CU-007 | Diagnose configuration or provider failure | RF-023–024, RF-042–045, RNF-007 |
+| CU-008 | Close a GitHub issue | [RF-047](02-software-requirements-specification.md#4-tracking-and-synchronization-requirements) |
 
 ## 3. CU-001 — Initialize and validate a workspace
 
@@ -90,6 +91,16 @@
 2. It reports the resource, field, or provider operation that failed.
 3. It omits credentials and authorization material.
 4. If a partial remote item exists, the error identifies a safe recovery target when available.
+
+## CU-008 — Close a GitHub issue
+
+1. Preview without writing: `workforge close-item -w .workforge -p github --item 61 --reason completed`.
+2. Review the issue URL, reason, optional comment and pending tasks in the `preview` result. WorkForge warns about unchecked tasks on stderr.
+3. Only with explicit approval, repeat the command with `--execute`. On success, `closed` confirms closure. Checkboxes stay unchanged and automation handles project transitions.
+
+For `already_closed`, WorkForge keeps the existing reason and posts no comment.
+If the comment fails after closure, verify the issue state and comments on GitHub.
+Post the comment separately only if it is missing.
 
 ## 10. WorkForge 3.6.0 additions
 
