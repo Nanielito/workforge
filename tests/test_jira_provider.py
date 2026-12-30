@@ -553,3 +553,23 @@ def test_discovery_jql_preserves_unfiltered_search_and_escapes_account_id() -> N
         == 'project = "W\\"F" AND statusCategory != "Done" ORDER BY created ASC'
     )
     assert 'assignee = "account\\"id"' in provider._discovery_jql(None, 'account"id', None)
+
+
+@pytest.mark.parametrize("payload", [["private"], {"message": "private"}, {"fields": "private"}])
+def test_update_rejects_malformed_issue_before_writing(payload) -> None:
+    methods = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        return httpx.Response(200, json=payload)
+
+    provider = JiraProvider(
+        {"site_url": "https://example.atlassian.net", "project_key": "WF", "issue_type": "Task"},
+        {"JIRA_EMAIL": "user@example.com", "JIRA_API_TOKEN": "example"},
+        transport=httpx.MockTransport(respond),
+    )
+    item = CreatedItem(provider="jira", id="WF-12", title="Example")
+    requirement = Requirement(title="Example", tasks=[WorkTask(title="Review")])
+    with pytest.raises(RuntimeError, match="^Jira request failed: Invalid Jira issue response$"):
+        asyncio.run(provider.update_requirement_tasks(item, requirement))
+    assert methods == ["GET"]

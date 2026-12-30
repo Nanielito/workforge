@@ -119,9 +119,9 @@ GitHub Actions runs on pull requests and pushes to `main`.
 - Ruff checks lint rules and formatting for Python source and tests.
 - Mypy runs in strict mode targeting Python 3.11. It checks the shared models,
   provider contract, all modules in `src/workforge/core/`, output helpers
-  (`output.py`) and GitHub Markdown helpers (`providers/github_markdown.py`).
-  Concrete adapters and the CLI remain outside this check. Expand `files`
-  in `[tool.mypy]` as modules become ready.
+  (`output.py`), GitHub Markdown helpers (`providers/github_markdown.py`) and
+  the Jira adapter. The GitHub and Trello adapters and the CLI remain outside
+  this check. Expand `files` in `[tool.mypy]` as modules become ready.
 - Tests run on Python 3.11, 3.12, and 3.13.
 - The package build is validated with `python -m build`.
 
@@ -593,6 +593,10 @@ implementation task because `agent-context.md`, `status.json`, and `items.json`
 stay close to the code being changed.
 
 ## Jira Cloud
+
+When reading a Jira issue for status, task updates or completion, WorkForge
+requires a JSON object with a `fields` object. If either is missing or malformed,
+the operation stops before writing task changes.
 
 Create an Atlassian API token and keep the credentials in the selected
 workspace's `.env`:
