@@ -1,0 +1,12 @@
+:root {
+  --wf-obsidian: #101215;
+  --wf-graphite: #252A32;
+  --wf-forge: #EFA45B;
+  --wf-steel: #949CA8;
+  --wf-ash: #F3F4F6;
+  --wf-ink: #181B20;
+  --wf-muted: #515966;
+  --wf-font-display: "Space Grotesk", system-ui, sans-serif;
+  --wf-font-body: "Inter", system-ui, sans-serif;
+  --wf-font-code: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+}
