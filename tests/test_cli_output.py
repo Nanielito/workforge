@@ -584,7 +584,7 @@ def test_discover_rejects_unsafe_names_before_provider(tmp_path, monkeypatch, na
     monkeypatch.setattr("workforge.cli.build_provider", lambda *args: pytest.fail("unexpected provider"))
     result = CliRunner().invoke(app, ["discover", "-w", str(tmp_path), "--output-name", name, "--save"])
     assert result.exit_code == 2
-    assert "output-name" in result.stderr
+    assert "--output-name" in Text.from_ansi(result.stderr).plain
     assert list(tmp_path.iterdir()) == [config]
 
 
