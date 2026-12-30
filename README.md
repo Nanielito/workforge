@@ -296,6 +296,10 @@ reports the failure on stderr. It prints no partial JSON and leaves any existing
 malformed `issues` list as a failure. A valid `{"issues": []}` response with no
 further pages or prior results saves an empty list with `--save`.
 
+GitHub Project discovery rejects missing or malformed `nodes` and `pageInfo`.
+Each page with `hasNextPage: true` must supply a nonblank, unused `endCursor`.
+A valid empty result still saves `[]`.
+
 GitHub discovery can also filter by assignee and configured Project status:
 
 ```bash
