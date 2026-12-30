@@ -9,7 +9,11 @@ from workforge.providers.github import GitHubProvider
 from workforge.providers.jira import JiraProvider
 from workforge.providers.trello import TrelloProvider
 
-_PROVIDERS = {"trello": TrelloProvider, "github": GitHubProvider, "jira": JiraProvider}
+_PROVIDERS: dict[str, type[TrelloProvider | GitHubProvider | JiraProvider]] = {
+    "trello": TrelloProvider,
+    "github": GitHubProvider,
+    "jira": JiraProvider,
+}
 
 
 def dependency_preview_note(name: str) -> str | None:

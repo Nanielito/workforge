@@ -320,7 +320,9 @@ def _task_comparison_error(step: str, message: str) -> None:
     raise typer.Exit(1)
 
 
-async def _compare_task_updates(adapter, matches):
+async def _compare_task_updates(
+    adapter: PlanningProvider, matches: list[tuple[CreatedItem, Requirement]]
+) -> list[dict[str, Any]]:
     return [(await adapter.compare_task_update(item, requirement)).model_dump() for item, requirement in matches]
 
 
