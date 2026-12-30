@@ -117,10 +117,11 @@ any task IDs cached by scripts and use the new ID with `complete-task --task`.
 GitHub Actions runs on pull requests and pushes to `main`.
 
 - Ruff checks lint rules and formatting for Python source and tests.
-- Mypy runs in strict mode targeting Python 3.11. The initial scope covers
-  shared models (`src/workforge/models.py`) and the provider contract
-  (`src/workforge/providers/base.py`). Concrete adapters and the CLI are
-  outside this check. Expand `files` in `[tool.mypy]` as modules become ready.
+- Mypy runs in strict mode targeting Python 3.11. It checks the shared models,
+  provider contract, all modules in `src/workforge/core/`, output helpers
+  (`output.py`) and GitHub Markdown helpers (`providers/github_markdown.py`).
+  Concrete adapters and the CLI remain outside this check. Expand `files`
+  in `[tool.mypy]` as modules become ready.
 - Tests run on Python 3.11, 3.12, and 3.13.
 - The package build is validated with `python -m build`.
 
