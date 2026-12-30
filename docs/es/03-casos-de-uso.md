@@ -26,6 +26,7 @@
 | CU-005 | Progresar un elemento rastreado | RF-032–034, RF-037–038 |
 | CU-006 | Generar contexto para agentes | RF-032–034 |
 | CU-007 | Diagnosticar configuración o fallos del proveedor | RF-023–024, RF-042–045, RNF-007 |
+| CU-008 | Cerrar un issue de GitHub | [RF-047](02-especificacion-de-requisitos.md#4-requisitos-de-rastreo-y-sincronización) |
 
 ## 3. CU-001 — Inicializar y validar un workspace
 
@@ -90,6 +91,16 @@
 2. Reporta el recurso, campo u operación que falló.
 3. Omite credenciales y material de autorización.
 4. Si existe un elemento remoto parcial, identifica un objetivo seguro de recuperación cuando esté disponible.
+
+## CU-008 — Cerrar un issue de GitHub
+
+1. Previsualizar sin escribir: `workforge close-item -w .workforge -p github --item 61 --reason completed`.
+2. Revisar la URL del issue, el motivo, el comentario opcional y las tareas pendientes en el resultado `preview`. WorkForge advierte por stderr si quedan tareas sin marcar.
+3. Solo con autorización explícita, repetir el comando con `--execute`. El resultado `closed` confirma el cierre. Las casillas quedan intactas y la automatización gestiona las transiciones del proyecto.
+
+Si el resultado es `already_closed`, WorkForge conserva el motivo y no publica ningún comentario.
+Si falla el envío del comentario tras el cierre, verificar el estado y los comentarios del issue en GitHub.
+Publicar el comentario por separado solo si falta.
 
 ## 10. Incorporaciones de WorkForge 3.6.0
 

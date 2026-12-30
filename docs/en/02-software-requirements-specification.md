@@ -58,6 +58,11 @@ GitHub pull request creation MUST preview locally by default and require
 create a draft. An existing open pull request for the same head and base MUST
 be reused unless `--draft` was requested and it is ready for review. See [pull request tests](../../tests/test_pr_context.py).
 
+RF-047 — Only GitHub supports `close-item`. It MUST accept the exact issue
+number in the workspace repository without a saved mapping, require
+`--reason completed` for finished work or `--reason not_planned` for dropped
+work, and accept an optional nonblank `--comment`. See [closure tests](../../tests/test_direct_item_context.py).
+
 ## 5. Provider requirements
 
 | ID | Requirement | Verification |

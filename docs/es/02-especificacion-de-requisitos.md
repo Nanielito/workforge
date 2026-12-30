@@ -61,6 +61,12 @@ request abierto con las mismas ramas de origen y destino, salvo que se haya
 pedido `--draft` y el PR existente esté listo para revisión.
 Consulta las [pruebas de pull requests](../../tests/test_pr_context.py).
 
+RF-047 — Solo GitHub admite `close-item`. El comando DEBE aceptar el número
+exacto del issue del repositorio del workspace sin un mapeo guardado, exigir
+`--reason completed` para trabajo terminado o `--reason not_planned` para
+trabajo descartado y admitir un `--comment` opcional con texto no vacío.
+Ver [pruebas de cierre](../../tests/test_direct_item_context.py).
+
 ## 5. Requisitos de proveedores
 
 | ID | Requisito | Verificación |
