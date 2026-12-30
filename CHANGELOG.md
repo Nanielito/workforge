@@ -1,8 +1,66 @@
+## [3.10.0] - 2026-12-30
+
+### 🚀 Features
+
+- *(cli)* Preview and close GitHub issues by number
+
+### 🐛 Bug Fixes
+
+- *(cli)* Preserve created item references when linking and saving fail
+- *(cli)* Report safe discovery failures across providers
+- *(parser)* Preserve fenced markdown examples as literal text
+- *(cli)* Prevent item context filename collisions
+- *(github)* Preserve fenced examples during task synchronization
+- *(jira)* Reject incomplete discovery pages
+- *(output)* Preserve existing files on interrupted writes
+- *(cli)* Reject unsafe discovery output names
+- *(github)* Reject ambiguous task sections
+- *(package)* Read exported version from installed metadata
+- *(jira)* Validate issue responses and enable strict typing
+- *(github)* Reject incomplete project discovery pages
+- *(trello)* Reject malformed board card responses
+- *(cli)* Report saved-item mutation failures safely
+- *(cli)* Guide recovery after saved context refresh failures
+- *(trello)* Validate provider responses and enable strict typing
+- *(github)* Validate provider responses and enable strict typing
+- *(typing)* Enable strict mypy checks across the package
+
+### 📚 Documentation
+
+- Review provider responsibilities and extraction opportunities
+- *(skills)* Standardize post-merge checks and session handoffs
+
+### 🚜 Refactor
+
+- *(cli)* Centralize workspace provider resolution
+- *(cli)* Extract shared output persistence
+- *(github)* Extract issue body markdown helpers
+- *(cli)* Share saved-item mutation orchestration
+
+### 🎨 Styling
+
+- Normalize python source and tests with ruff
+
+### 🧪 Testing
+
+- *(cli)* Strip ANSI formatting from discovery errors
+- *(cli)* Cover saved-item mutations and context refresh
+
+### ⚙️ Miscellaneous Tasks
+
+- Configure ruff and document python development standards
+- Establish incremental strict type checking with mypy
+- Expand strict mypy checks to eight source files
+- Report Python line coverage in GitHub Actions
 ## [3.9.0] - 2026-12-29
 
 ### 🚀 Features
 
 - *(github)* Query workflow run status from the CLI
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 3.9.0
 ## [3.8.0] - 2026-12-17
 
 ### 🚀 Features
