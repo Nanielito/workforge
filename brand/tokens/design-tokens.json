@@ -1,0 +1,36 @@
+{
+  "brand": "WorkForge",
+  "version": "1.0.0",
+  "concept": "Interlock",
+  "colors": {
+    "obsidian": "#101215",
+    "graphite": "#252A32",
+    "forge": "#EFA45B",
+    "steel": "#949CA8",
+    "ash": "#F3F4F6",
+    "ink": "#181B20",
+    "muted": "#515966"
+  },
+  "typography": {
+    "brand": "Space Grotesk",
+    "body": "Inter",
+    "code": "JetBrains Mono",
+    "codeFallback": "DejaVu Sans Mono"
+  },
+  "logo": {
+    "symbolWidth": 420,
+    "symbolHeight": 213,
+    "clearSpace": "0.20 \u00d7 symbol height (minimum)",
+    "minMarkSizePx": 24,
+    "faviconSizesPx": [
+      16,
+      32,
+      48,
+      64,
+      180,
+      192,
+      256,
+      512
+    ]
+  }
+}
