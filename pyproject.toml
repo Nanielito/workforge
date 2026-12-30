@@ -73,4 +73,10 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src/workforge/models.py", "src/workforge/providers/base.py"]
+files = [
+    "src/workforge/core",
+    "src/workforge/models.py",
+    "src/workforge/output.py",
+    "src/workforge/providers/base.py",
+    "src/workforge/providers/github_markdown.py",
+]

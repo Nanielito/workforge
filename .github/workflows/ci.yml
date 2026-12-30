@@ -57,7 +57,7 @@ jobs:
       - name: Check Python formatting
         run: ruff format --check src tests
 
-      - name: Type-check shared models and provider contract
+      - name: Run strict mypy checks
         run: python -m mypy
 
       - name: Build distribution
