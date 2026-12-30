@@ -11,6 +11,17 @@ changelog, creates a Git tag, and uploads the wheel and source distribution to
 both a GitHub Release and PyPI. The PyPI job uses Trusted Publishing and a
 separate GitHub environment so it never receives the repository write token.
 
+## Python package version
+
+The release workflow sets the version in `pyproject.toml`. For wheel, source
+distribution and editable installs, `workforge.__version__` reads the installed
+version via `importlib.metadata.version("workforge")`. After a version change,
+rerun `python -m pip install -e ".[dev]"` to refresh editable metadata.
+
+When importing directly from a checkout without distribution metadata,
+`workforge.__version__` returns `"unknown"`. If another WorkForge installation
+is visible to Python, its metadata can supply the version.
+
 ## Choose how to run WorkForge
 
 `uvx` ships with `uv`; users who do not have it can follow the
