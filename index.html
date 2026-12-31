@@ -1,0 +1,47 @@
+---
+layout: null
+title: WorkForge
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ page.title }}</title>
+    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+  </head>
+  <body>
+    <div class="wrapper">
+      <header>
+        <picture>
+          {% assign stylesheet = site.pages | where: "url", "/assets/css/style.css" | first %}
+          {% if stylesheet.content contains 'prefers-color-scheme: dark' %}
+          <source media="(prefers-color-scheme: dark)" srcset="{{ '/brand/logos/mark-dark.svg' | relative_url }}">
+          {% endif %}
+          <img src="{{ '/brand/logos/mark-light.svg' | relative_url }}" width="128" height="80" alt="">
+        </picture>
+        <h1>WorkForge</h1>
+        <p><strong>Forge better workflows.</strong><br>
+          Your work. Your tools. Your agents. Connected.</p>
+        <p>Open-source CLI and agent skills for turning specifications into tracked, reviewable software engineering workflows.</p>
+        <nav aria-label="Main">
+          <a href="#quick-start">Quick Start</a> ·
+          <a href="#technical-documentation">Documentation</a> ·
+          <a href="https://github.com/Nanielito/workforge/blob/main/docs/agent-skills.md">Agent Skills</a> ·
+          <a href="https://github.com/Nanielito/workforge/releases">Releases</a> ·
+          <a href="https://github.com/Nanielito/workforge">GitHub</a> ·
+          <a href="https://github.com/Nanielito/workforge/blob/main/brand/README.md">Brand System</a>
+        </nav>
+      </header>
+      <section role="main">
+        {% capture readme %}{% include_relative README.md %}{% endcapture %}
+        {% assign guide = readme | split: '## Quick Start' | last %}
+        {{ guide | prepend: '## Quick Start'
+          | replace: '](brand/', '](https://github.com/Nanielito/workforge/blob/main/brand/'
+          | replace: '](skills/', '](https://github.com/Nanielito/workforge/blob/main/skills/'
+          | markdownify }}
+      </section>
+      <footer><a href="#quick-start">Back to Quick Start</a></footer>
+    </div>
+  </body>
+</html>

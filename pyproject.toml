@@ -55,7 +55,7 @@ Issues = "https://github.com/Nanielito/workforge/issues"
 Changelog = "https://github.com/Nanielito/workforge/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/docs", "/brand"]
+exclude = ["/docs", "/brand", "/index.html", "/assets/css/style.scss"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
