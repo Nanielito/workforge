@@ -1,5 +1,12 @@
 # WorkForge
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/github/readme-banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="brand/github/readme-banner-light.svg">
+  <img alt="WorkForge. Forge better workflows. Your work. Your tools. Your agents. Connected."
+       src="brand/github/readme-banner-light.svg" width="100%">
+</picture>
+
 [![PyPI version](https://img.shields.io/pypi/v/workforge)](https://pypi.org/project/workforge/)
 
 WorkForge turns raw work inputs into structured planning items, then sends them
@@ -7,6 +14,10 @@ to planning providers such as Trello, GitHub Projects, and Jira Cloud.
 
 The core model is provider-neutral so the same requirements can become Trello
 cards, GitHub Issues attached to a Project v2, or Jira issues.
+
+[Quick Start](#quick-start) · [Documentation](#technical-documentation) ·
+[Skills](https://github.com/Nanielito/workforge/blob/main/docs/agent-skills.md) ·
+[Releases](https://github.com/Nanielito/workforge/releases) · [Brand System](brand/README.md)
 
 ## Quick Start
 
