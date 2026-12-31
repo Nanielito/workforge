@@ -3,14 +3,14 @@
   <source media="(prefers-color-scheme: dark)" srcset="brand/github/readme-banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="brand/github/readme-banner-light.svg">
   <img alt="WorkForge. Forge better workflows. Your work. Your tools. Your agents. Connected."
-       src="brand/github/readme-banner-light.svg" width="100%">
+       src="https://raw.githubusercontent.com/Nanielito/workforge/main/brand/github/readme-banner-light.svg" width="100%">
 </picture>
 </h1>
 
 <p align="center">
   <a href="https://pypi.org/project/workforge/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/workforge"></a>
   <a href="https://github.com/Nanielito/workforge/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Nanielito/workforge/ci.yml?branch=main&amp;label=CI"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/Nanielito/workforge?label=License"></a>
+  <a href="https://github.com/Nanielito/workforge/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Nanielito/workforge?label=License"></a>
 </p>
 
 <p align="center">
@@ -175,7 +175,7 @@ See [Check GitHub Actions](#check-github-actions) for post-merge CI and release 
 
 ## Technical documentation
 
-- [Brand System](brand/README.md)
+- [Brand System](https://github.com/Nanielito/workforge/blob/main/brand/README.md)
 - [Documentation map](https://github.com/Nanielito/workforge/blob/main/docs/README.md)
 - [Technical baseline in English](https://github.com/Nanielito/workforge/blob/main/docs/en/README.md)
 - [Línea base técnica en español](https://github.com/Nanielito/workforge/blob/main/docs/es/README.md)
@@ -207,7 +207,7 @@ because HTTPX uses it in place of the bundled roots.
 
 `workforge setup <workspace> --provider <provider> --settings '<json>'`
 configures the destination and status mappings locally. See the
-[provider destination guide](skills/setup-workforge/references/provider-destinations.md)
+[provider destination guide](https://github.com/Nanielito/workforge/blob/main/skills/setup-workforge/references/provider-destinations.md)
 for the JSON settings for each provider. Re-running setup fills missing fields
 and known scaffold placeholders. Changes to existing values require
 `--replace-settings`. Supply only non-secret settings in the JSON.
