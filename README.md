@@ -1,23 +1,30 @@
-# WorkForge
-
+<h1 align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="brand/github/readme-banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="brand/github/readme-banner-light.svg">
   <img alt="WorkForge. Forge better workflows. Your work. Your tools. Your agents. Connected."
        src="brand/github/readme-banner-light.svg" width="100%">
 </picture>
+</h1>
 
-[![PyPI version](https://img.shields.io/pypi/v/workforge)](https://pypi.org/project/workforge/)
+<p align="center">
+  <a href="https://pypi.org/project/workforge/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/workforge"></a>
+  <a href="https://github.com/Nanielito/workforge/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Nanielito/workforge/ci.yml?branch=main&amp;label=CI"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/Nanielito/workforge?label=License"></a>
+</p>
 
-WorkForge turns raw work inputs into structured planning items, then sends them
-to planning providers such as Trello, GitHub Projects, and Jira Cloud.
+<p align="center">
+  Open-source CLI and agent skills for turning specifications into tracked, reviewable software engineering workflows.
+</p>
 
-The core model is provider-neutral so the same requirements can become Trello
-cards, GitHub Issues attached to a Project v2, or Jira issues.
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#technical-documentation">Documentation</a> ·
+  <a href="https://github.com/Nanielito/workforge/blob/main/docs/agent-skills.md">Agent Skills</a> ·
+  <a href="https://github.com/Nanielito/workforge/releases">Releases</a>
+</p>
 
-[Quick Start](#quick-start) · [Documentation](#technical-documentation) ·
-[Skills](https://github.com/Nanielito/workforge/blob/main/docs/agent-skills.md) ·
-[Releases](https://github.com/Nanielito/workforge/releases) · [Brand System](brand/README.md)
+---
 
 ## Quick Start
 
@@ -54,6 +61,12 @@ with a coding agent. The [agent skills guide](https://github.com/Nanielito/workf
 covers installation, updates, removal, and each workflow.
 
 ## Goals
+
+WorkForge turns raw work inputs into structured planning items, then sends them
+to planning providers such as Trello, GitHub Projects, and Jira Cloud.
+
+The core model is provider-neutral so the same requirements can become Trello
+cards, GitHub Issues attached to a Project v2, or Jira issues.
 
 - Keep planning automation outside product repositories.
 - Support multiple workspaces with their own configuration and environment.
@@ -162,6 +175,7 @@ See [Check GitHub Actions](#check-github-actions) for post-merge CI and release 
 
 ## Technical documentation
 
+- [Brand System](brand/README.md)
 - [Documentation map](https://github.com/Nanielito/workforge/blob/main/docs/README.md)
 - [Technical baseline in English](https://github.com/Nanielito/workforge/blob/main/docs/en/README.md)
 - [Línea base técnica en español](https://github.com/Nanielito/workforge/blob/main/docs/es/README.md)
