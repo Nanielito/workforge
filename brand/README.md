@@ -2,13 +2,13 @@
 
 **Version:** 1.0.0  
 **Identity:** Interlock / Industrial Precision  
-**Status:** Approved. Not published.
+**Status:** Approved.
 
 > Forge better workflows.
 >
 > Your work. Your tools. Your agents. Connected.
 
-This directory is intended to be the canonical source for WorkForge's approved brand, independently of the software release cycle.
+This directory is the canonical source for WorkForge's visual identity, independently of the software release cycle.
 
 ## Start here
 

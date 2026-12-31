@@ -10,4 +10,4 @@ Brand versions are independent of WorkForge software versions. Use major for a n
 - Updated theme-aware GitHub banners and social preview.
 - Add canonical visual guidelines, messaging and design tokens.
 
-Publication and licensing decisions remain pending owner approval.
+Asset licensing and trademark policy remain pending owner approval.
