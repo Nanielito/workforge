@@ -1,0 +1,87 @@
+---
+---
+
+@import url("{{ '/brand/tokens/workforge.css' | relative_url }}");
+@import "{{ site.theme }}";
+
+:root {
+  color-scheme: light;
+  --page: var(--wf-ash);
+  --text: var(--wf-ink);
+  --secondary: var(--wf-muted);
+  --surface: white;
+  --link: var(--wf-graphite);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: var(--wf-obsidian);
+    --text: var(--wf-ash);
+    --secondary: var(--wf-steel);
+    --surface: var(--wf-graphite);
+    --link: var(--wf-forge);
+  }
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font-family: var(--wf-font-body);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text);
+  font-family: var(--wf-font-display);
+}
+
+strong, dt, th {
+  color: inherit;
+}
+
+footer, blockquote, a small, a:hover small {
+  color: var(--secondary);
+}
+
+a, a:hover, a:focus {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+section, main, blockquote, th, td {
+  border-color: var(--secondary);
+}
+
+hr {
+  background: var(--secondary);
+}
+
+code, pre, .highlight {
+  color: var(--text);
+  background: var(--surface);
+  font-family: var(--wf-font-code);
+}
+
+pre {
+  border-color: var(--secondary);
+  border-left: 3px solid var(--wf-forge);
+}
+
+.highlight [class] {
+  color: inherit;
+  background: transparent;
+}
+
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .s, .highlight .s1, .highlight .s2 {
+  color: var(--secondary);
+}
+
+.highlight .k, .highlight .na, .highlight .nb, .highlight .nf {
+  color: var(--link);
+}
