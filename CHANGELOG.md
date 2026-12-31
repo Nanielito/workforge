@@ -1,3 +1,23 @@
+## [3.11.0] - 2026-12-31
+
+### 🚀 Features
+
+- *(skills)* Coordinate tracked WorkForge items across execution environments
+
+### 🐛 Bug Fixes
+
+- *(docs)* Resolve README links and banner on PyPI
+
+### 📚 Documentation
+
+- Document GitHub issue closure in English and Spanish
+- *(brand)* Introduce WorkForge visual identity v1.0.0
+- *(brand)* Add the theme-aware WorkForge banner and README navigation
+- *(brand)* Center README navigation and add CI and license badges
+- *(brand)* Clarify approval status and pending licensing decisions
+- *(pages)* Add a dedicated WorkForge homepage and navigation
+- *(pages)* Apply Interlock light and dark themes
+- *(pages)* Widen the reading column and adapt navigation for small screens
 ## [3.10.0] - 2026-12-30
 
 ### 🚀 Features
@@ -52,6 +72,7 @@
 - Establish incremental strict type checking with mypy
 - Expand strict mypy checks to eight source files
 - Report Python line coverage in GitHub Actions
+- Release 3.10.0
 ## [3.9.0] - 2026-12-29
 
 ### 🚀 Features
