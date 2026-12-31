@@ -85,3 +85,77 @@ pre {
 .highlight .k, .highlight .na, .highlight .nb, .highlight .nf {
   color: var(--link);
 }
+
+@media screen {
+  body {
+    margin: 0;
+    padding: clamp(1rem, 4vw, 3rem);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  div.wrapper {
+    width: auto;
+    max-width: 72rem;
+    margin: auto;
+  }
+
+  header, section, footer {
+    position: static;
+    float: none;
+    width: auto;
+  }
+
+  header {
+    padding: 0;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  nav a:hover, nav a:focus {
+    font-weight: inherit;
+  }
+
+  section p {
+    max-width: 75ch;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    overflow-wrap: normal;
+  }
+
+  td code {
+    white-space: nowrap;
+  }
+
+  pre, table {
+    font-size: 0.875rem;
+  }
+}
+
+@media screen and (min-width: 961px) {
+  div.wrapper {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    column-gap: 4vw;
+    align-items: start;
+  }
+
+  footer {
+    grid-column: 2;
+  }
+}
+
+@media screen and (min-width: 961px) and (min-height: 640px) {
+  header {
+    position: sticky;
+    top: 2rem;
+  }
+}
